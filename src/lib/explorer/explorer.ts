@@ -11,7 +11,8 @@
  *  • Secrets: credentials are used inside the browser only and scrubbed from
  *    every string returned.
  */
-import type { Browser, BrowserContext, BrowserContextOptions, Page } from "playwright";
+import type { Browser, BrowserContext, BrowserContextOptions, Locator, Page } from "playwright";
+import { fingerprintOf, locatorFor, toPlaywrightLocator, type LocatorHost } from "@/lib/healing/scoring";
 import type {
   ExplorationResult,
   NavigationEdge,
@@ -225,7 +226,7 @@ export async function explore(opts: ExploreOptions): Promise<ExplorationResult> 
         if (!back.ok) break;
         const before = page().url();
         try {
-          await locatorFor(page(), el).click({ timeout: 4_000 });
+          await liveLocator(page(), el).click({ timeout: 4_000 });
           await page().waitForURL((u) => u.href !== before, { timeout: 3_000 }).catch(() => {});
         } catch {
           continue; // element not clickable in this state — skip quietly
@@ -518,26 +519,14 @@ async function capturePage(page: Page, pageRef: string, scrub: (t: string) => st
   return { ariaSnapshot, headings: headings.slice(0, 20).map(scrub), elements, forms };
 }
 
-const DYNAMIC_ID = /(\d{4,}|[a-f0-9]{8,}|^:r\w+:$|^ember\d+|^react-|^mui-\d+)/i;
-
-/** Locator text following the project priority: testId > role+name > label > placeholder > text > css. */
-export function bestLocator(el: Pick<ObservedElement, "testId" | "role" | "name" | "label" | "placeholder" | "id" | "tag">): string {
-  const q = (v: string) => JSON.stringify(v);
-  if (el.testId) return `getByTestId(${q(el.testId)})`;
-  if (el.role && el.role !== "generic" && el.name) return `getByRole(${q(el.role)}, { name: ${q(el.name)} })`;
-  if (el.label) return `getByLabel(${q(el.label)})`;
-  if (el.placeholder) return `getByPlaceholder(${q(el.placeholder)})`;
-  if (el.name) return `getByText(${q(el.name)})`;
-  if (el.id && !DYNAMIC_ID.test(el.id)) return `locator(${q(`#${el.id}`)})`;
-  return el.role && el.role !== "generic" ? `getByRole(${q(el.role)})` : `locator(${q(el.tag || "*")})`;
+/** Display locator (project priority) — delegates to the shared locator module. */
+export function bestLocator(el: Pick<ObservedElement, "testId" | "testIdAttribute" | "role" | "name" | "label" | "placeholder" | "id" | "tag" | "landmark" | "inputType" | "href">): string {
+  return locatorFor(fingerprintOf(el), el.testIdAttribute ?? "").expr;
 }
 
-/** Build a live Playwright locator for an observed element. */
-function locatorFor(page: Page, el: ObservedElement) {
-  if (el.testId && el.testIdAttribute) return page.locator(`[${el.testIdAttribute}=${JSON.stringify(el.testId)}]`).first();
-  if (el.role !== "generic" && el.name) return page.getByRole(el.role as Parameters<Page["getByRole"]>[0], { name: el.name, exact: true }).first();
-  if (el.id) return page.locator(`[id=${JSON.stringify(el.id)}]`).first();
-  return page.getByText(el.name, { exact: true }).first();
+/** Build a live Playwright locator for an observed element (same priority as bestLocator). */
+function liveLocator(page: Page, el: ObservedElement) {
+  return toPlaywrightLocator(page as unknown as LocatorHost<Locator>, locatorFor(fingerprintOf(el), el.testIdAttribute ?? ""), el.testIdAttribute ?? undefined).first();
 }
 
 // ------------------------------------------------------------------ login

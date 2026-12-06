@@ -4,6 +4,7 @@
  */
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { SCORING_SOURCE } from "@/lib/healing/scoring-source.generated";
 import path from "node:path";
 import type { ExplorationResult, GeneratedFile, Requirement, TestCase } from "@/lib/pipeline/types";
 import type { TestPlan } from "./model";
@@ -11,10 +12,9 @@ import { renderProject, type RenderedProject } from "./render";
 
 export const sha256 = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
 
-/** Source of the self-contained scoring module, copied verbatim into each generated project. */
-export async function loadScoringSource(): Promise<string> {
-  const file = path.join(process.cwd(), "src", "lib", "healing", "scoring.ts");
-  return readFile(file, "utf8");
+/** Source of the self-contained scoring module, copied verbatim into each generated project (embedded at build time). */
+export function loadScoringSource(): string {
+  return SCORING_SOURCE;
 }
 
 export function manifestOf(files: GeneratedFile[]): Record<string, string> {

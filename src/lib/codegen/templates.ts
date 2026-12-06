@@ -17,7 +17,7 @@ export const FIXTURE_TS = `/* AutoQA Office — self-healing fixture (generated)
 import { test as base, expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { candidateSelector, collectCandidates, decide, locatorCandidates, rankCandidates, scoreCandidate, HEAL_THRESHOLD, type Fingerprint, type LocatorSpec } from "./healing-scoring";
+import { candidateSelector, collectCandidates, decide, locatorCandidates, rankCandidates, scoreCandidate, toPlaywrightLocator, HEAL_THRESHOLD, type Fingerprint, type LocatorHost, type LocatorSpec } from "./healing-scoring";
 
 interface Entry {
   key: string;
@@ -57,21 +57,9 @@ export class AutoQaError extends Error {
   }
 }
 
+/** Registry spec → live locator (shared with the AutoQA server; getByTestId uses the config's testIdAttribute). */
 function toLocator(page: Page, spec: LocatorSpec): Locator {
-  switch (spec.strategy) {
-    case "testId":
-      return page.getByTestId(spec.value);
-    case "role":
-      return page.getByRole(spec.role as Parameters<Page["getByRole"]>[0], { name: spec.value, exact: true });
-    case "label":
-      return page.getByLabel(spec.value, { exact: true });
-    case "placeholder":
-      return page.getByPlaceholder(spec.value, { exact: true });
-    case "text":
-      return page.getByText(spec.value, { exact: true });
-    default:
-      return page.locator(spec.value);
-  }
+  return toPlaywrightLocator(page as unknown as LocatorHost<Locator>, spec);
 }
 
 const isTimeout = (e: unknown) => e instanceof Error && (e.name === "TimeoutError" || /Timeout \\d+ms exceeded/.test(e.message));

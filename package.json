@@ -7,17 +7,21 @@
     "node": ">=20.9.0"
   },
   "scripts": {
+    "predev": "node scripts/embed-scoring.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/embed-scoring.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "pretest": "node scripts/embed-scoring.mjs",
     "test": "playwright test --project=unit --project=integration",
     "test:unit": "playwright test --project=unit",
     "test:integration": "playwright test --project=integration",
     "test:live": "playwright test --project=live",
     "test:e2e": "playwright test -c playwright.e2e.config.ts",
-    "verify": "npm run typecheck && npm run lint && npm run build"
+    "verify": "npm run typecheck && npm run lint && npm run build",
+    "embed:scoring": "node scripts/embed-scoring.mjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",

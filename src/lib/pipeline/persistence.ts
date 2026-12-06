@@ -3,7 +3,7 @@ import path from "node:path";
 
 /** Root for run artefacts (git-ignored). Override with AUTOQA_RUNS_DIR. */
 export function runsDir(): string {
-  return process.env.AUTOQA_RUNS_DIR || path.join(process.cwd(), "runs");
+  return process.env.AUTOQA_RUNS_DIR || path.join(/* turbopackIgnore: true */ process.cwd(), "runs");
 }
 
 /**

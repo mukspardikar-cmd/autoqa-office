@@ -85,9 +85,9 @@ const ENV_ALLOW = [
 ];
 
 /** Locate the Playwright Test CLI of the app installation. */
-export function findPlaywrightCli(root = process.cwd()): string | null {
+export function findPlaywrightCli(root = /* turbopackIgnore: true */ process.cwd()): string | null {
   for (const rel of ["node_modules/@playwright/test/cli.js", "node_modules/playwright/cli.js"]) {
-    const p = path.join(root, rel);
+    const p = path.join(/* turbopackIgnore: true */ root, rel);
     if (existsSync(p)) return p;
   }
   return null;
@@ -124,7 +124,7 @@ export async function runPlaywright(opts: RunOptions): Promise<RunOutcome> {
     Object.assign(env, {
       CI: "1",
       FORCE_COLOR: "0",
-      NODE_PATH: path.join(process.cwd(), "node_modules"),
+      NODE_PATH: path.join(/* turbopackIgnore: true */ process.cwd(), "node_modules"),
       PLAYWRIGHT_HTML_OPEN: "never",
       AUTOQA_REPORT_DIR: opts.reportDir,
     });

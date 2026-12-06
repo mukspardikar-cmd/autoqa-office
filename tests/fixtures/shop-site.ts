@@ -26,7 +26,7 @@ const header = `<header><nav aria-label="Main">
   <a href="/logout">Logout</a>
   <a data-test="shopping-cart-link" class="cart" style="display:inline-block;width:24px;height:24px;background:#334155;cursor:pointer" onclick="location.href='/cart.html'"></a>
   <button type="button" onclick="document.getElementById('menu').hidden=false">Open Menu</button>
-  <div id="menu" hidden><a href="#" onclick="location.href='/inventory.html';return false">All Items</a></div>
+  <div id="menu" hidden><a href="#" data-test="inventory-sidebar-link" onclick="location.href='/inventory.html';return false">All Items</a><a href="#" data-test="reset-sidebar-link">Reset App State</a></div>
 </nav></header>`;
 
 const products = [

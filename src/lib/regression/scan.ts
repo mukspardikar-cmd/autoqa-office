@@ -4,18 +4,20 @@
  * replacements and work out which test cases are impacted.
  * Server-only.
  */
-import type { Browser, BrowserContext, Page } from "playwright";
-import { fingerprintOf } from "@/lib/codegen/registry";
+import type { Browser, BrowserContext, Locator, Page } from "playwright";
 import type { LocatorRegistry, RegistryEntry } from "@/lib/codegen/model";
 import { performLogin } from "@/lib/explorer/explorer";
 import {
   collectCandidates,
   decide,
+  fingerprintOf,
   locatorCandidates,
   normalize,
   rankCandidates,
   scoreCandidate,
+  toPlaywrightLocator,
   type Candidate,
+  type LocatorHost,
   type Fingerprint,
   type LocatorSpec,
 } from "@/lib/healing/scoring";
@@ -42,22 +44,9 @@ export interface ScanResult {
 
 const INTERACTIVE = new Set(["button", "link", "textbox", "searchbox", "combobox", "listbox", "checkbox", "radio", "switch", "spinbutton", "tab", "menuitem"]);
 
-/** Playwright locator for a spec. getByTestId is expressed as CSS so no process-global test-id setting is touched. */
+/** Live locator for a registry spec (shared module; test ids as CSS — no process-global setting). */
 export function toPwLocator(page: Page, spec: LocatorSpec, testIdAttribute: string) {
-  switch (spec.strategy) {
-    case "testId":
-      return page.locator(`[${testIdAttribute}=${JSON.stringify(spec.value)}]`);
-    case "role":
-      return page.getByRole(spec.role as Parameters<Page["getByRole"]>[0], { name: spec.value, exact: true });
-    case "label":
-      return page.getByLabel(spec.value, { exact: true });
-    case "placeholder":
-      return page.getByPlaceholder(spec.value, { exact: true });
-    case "text":
-      return page.getByText(spec.value, { exact: true });
-    default:
-      return page.locator(spec.value);
-  }
+  return toPlaywrightLocator(page as unknown as LocatorHost<Locator>, spec, testIdAttribute);
 }
 
 const describe = (f: Partial<Fingerprint>) =>
@@ -190,7 +179,7 @@ export async function scanRegression(opts: ScanOptions): Promise<ScanResult> {
         for (const e of byPage.get(path) ?? []) {
           const count = await toPwLocator(page, e.primary, registry.testIdAttribute).count().catch(() => 0);
           if (count === 1) {
-            const ranked = rankCandidates(e.fingerprint, live);
+            const ranked = rankCandidates(e.fingerprint, live.map((c) => ({ ...c, visible: true })));
             const top = ranked[0];
             if (top && top.score < 0.97) {
               const d = diffAttrs(e.fingerprint, top.candidate);
@@ -252,15 +241,26 @@ export async function scanRegression(opts: ScanOptions): Promise<ScanResult> {
         const baseEls = x.elements.filter((el) => el.pageRef === baseRefs[0]?.ref && (INTERACTIVE.has(el.role) || el.testId));
         const registryRefs = new Set((byPage.get(path) ?? []).map((e) => e.ref));
         const matched = new Set<number>();
+        // Match on semantics only: an element that is present but currently hidden (closed burger
+        // menu, collapsed accordion, inactive tab) is NOT removed or changed. The visibility
+        // penalty of the healing scorer is meant for choosing a click target, not for diffing.
+        const present = live.map((c) => ({ ...c, visible: true }));
+        const hiddenIdx = new Set(live.filter((c) => !c.visible).map((c) => c.index));
+        let hiddenPresent = 0;
         for (const el of baseEls) {
           if (registryRefs.has(el.ref)) {
             // already reported above; still mark its live match as seen
-            const top = rankCandidates(fingerprintOf(el), live)[0];
+            const top = rankCandidates(fingerprintOf(el), present)[0];
             if (top && top.score >= 0.55) matched.add(top.candidate.index);
             continue;
           }
           const fp = fingerprintOf(el);
-          const top = rankCandidates(fp, live).find((r) => !matched.has(r.candidate.index));
+          const top = rankCandidates(fp, present).find((r) => !matched.has(r.candidate.index));
+          if (top && top.score >= 0.55 && hiddenIdx.has(top.candidate.index)) {
+            matched.add(top.candidate.index);
+            hiddenPresent++;
+            continue;
+          }
           if (!top || top.score < 0.55) {
             changedPages.add(path);
             changes.push({ kind: "removed", page: path, key: null, description: `${describe(fp)} is no longer on the page`, before: describe(fp), after: null });
@@ -273,6 +273,7 @@ export async function scanRegression(opts: ScanOptions): Promise<ScanResult> {
             changes.push({ kind: "changed", page: path, key: null, description: `${describe(fp)}: ${d.join("; ")}`, before: describe(fp), after: describe(top.candidate) });
           }
         }
+        if (hiddenPresent) progress(`${path}: ${hiddenPresent} baseline element(s) are present but hidden (e.g. a closed menu) — not counted as changes.`);
         if (baseEls.length) {
           for (const c of live) {
             if (matched.has(c.index) || !c.visible || !INTERACTIVE.has(c.role) || !c.name) continue;

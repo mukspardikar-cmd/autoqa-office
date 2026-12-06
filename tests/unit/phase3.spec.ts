@@ -8,6 +8,9 @@ import { planWithHeuristics, sanitizePlan } from "@/lib/codegen/planner";
 import { buildModel, chooseTestIdAttribute, loginFormRefs } from "@/lib/codegen/registry";
 import { renderProject } from "@/lib/codegen/render";
 import ts from "typescript";
+import { loadScoringSource } from "@/lib/codegen/generate";
+import { bestLocator } from "@/lib/explorer/explorer";
+import { toPlaywrightLocator } from "@/lib/healing/scoring";
 import { createZip, crc32 } from "@/lib/export/zip";
 import { decide, locatorCandidates, looksDynamic, rankCandidates, scoreCandidate, similarity, type Candidate, type Fingerprint } from "@/lib/healing/scoring";
 import { decideProposal, failureBreakdown, mergeProposals, proposalsFromRuntime, summarize, toResult } from "@/lib/pipeline/phase3";
@@ -17,7 +20,7 @@ import { scrub } from "@/lib/runner/runner";
 import { initialPipelineState, pipelineReducer } from "@/hooks/usePipeline";
 import type { RawTestEvent } from "@/lib/runner/runner";
 
-const SCORING = readFileSync(path.join(__dirname, "..", "..", "src", "lib", "healing", "scoring.ts"), "utf8");
+const SCORING = readFileSync(path.join(__dirname, "..", "..", "src", "lib", "healing", "scoring.ts"), "utf8").replace(/\r\n/g, "\n");
 
 // ------------------------------------------------------------------ fixtures
 function el(ref: string, role: string, name: string, extra: Partial<ObservedElement> = {}): ObservedElement {
@@ -321,4 +324,22 @@ test("every generated TypeScript file is syntactically valid", () => {
     const out = ts.transpileModule(f.content, { fileName: f.path, reportDiagnostics: true, compilerOptions: { module: ts.ModuleKind.CommonJS } });
     expect(out.diagnostics?.map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n")) ?? [], f.path).toEqual([]);
   }
+});
+
+test("scoring module is embedded at build time and up to date (no source reads at run time)", () => {
+  expect(loadScoringSource()).toBe(SCORING);
+  const gen = readFileSync(path.join(__dirname, "..", "..", "src", "lib", "codegen", "generate.ts"), "utf8");
+  expect(gen).not.toMatch(/process\.cwd\(\)|readFile\([^)]*scoring/);
+});
+
+test("one locator-priority module: Explorer display locators equal registry primaries", () => {
+  for (const e of X.elements) {
+    expect(bestLocator(e)).toBe(locatorCandidates({ ...e, text: e.name }, e.testIdAttribute ?? "")[0].expr);
+  }
+  const calls: string[] = [];
+  const host = new Proxy({}, { get: (_t, m: string) => (...a: unknown[]) => (calls.push(`${m}(${JSON.stringify(a)})`), m) });
+  toPlaywrightLocator(host as never, { strategy: "testId", value: "login-button", expr: "" }, "data-test");
+  toPlaywrightLocator(host as never, { strategy: "testId", value: "login-button", expr: "" });
+  toPlaywrightLocator(host as never, { strategy: "role", role: "button", value: "Login", expr: "" });
+  expect(calls).toEqual(['locator(["[data-test=\\"login-button\\"]"])', 'getByTestId(["login-button"])', 'getByRole(["button",{"name":"Login","exact":true}])']);
 });

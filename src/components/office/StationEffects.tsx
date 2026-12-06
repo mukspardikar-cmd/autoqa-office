@@ -206,7 +206,7 @@ function Siren({ on }: { on: boolean }) {
     <g transform="translate(948 420)">
       <rect x={-9} y={6} width={18} height={6} rx={2} fill="#475569" />
       <motion.path d="M-8 6 a8 9 0 0 1 16 0z" fill={on ? "#ef4444" : "#7f1d1d"}
-        animate={on ? { opacity: [1, 0.3, 1] } : { opacity: 1 }} transition={on ? { duration: 0.4, repeat: Infinity } : undefined} />
+        initial={{ opacity: 1 }} animate={on ? { opacity: [1, 0.3, 1] } : { opacity: 1 }} transition={on ? { duration: 0.4, repeat: Infinity } : undefined} />
       {on && (
         <motion.circle r={22} fill="#ef4444" cy={0} initial={{ opacity: 0.35, scale: 0.6 }} animate={{ opacity: [0.35, 0, 0.35], scale: [0.6, 1.4, 0.6] }}
           transition={{ duration: 0.8, repeat: Infinity }} />

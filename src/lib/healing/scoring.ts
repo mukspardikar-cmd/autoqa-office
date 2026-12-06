@@ -238,6 +238,68 @@ export function locatorCandidates(c: Fingerprint, configuredTestIdAttribute: str
   return out;
 }
 
+/** Fingerprint of an observed element (Explorer output has the same field names). */
+export function fingerprintOf(e: {
+  role: string;
+  name: string;
+  tag: string;
+  landmark: string | null;
+  testId: string | null;
+  testIdAttribute: string | null;
+  id: string | null;
+  inputType: string | null;
+  placeholder: string | null;
+  label: string | null;
+  href: string | null;
+}): Fingerprint {
+  return {
+    role: e.role,
+    name: e.name,
+    tag: e.tag,
+    landmark: e.landmark,
+    text: e.name,
+    testId: e.testId,
+    testIdAttribute: e.testIdAttribute,
+    id: e.id,
+    inputType: e.inputType,
+    placeholder: e.placeholder,
+    label: e.label,
+    href: e.href,
+  };
+}
+
+/** The subset of Playwright's Page used to turn a LocatorSpec into a live locator. */
+export interface LocatorHost<L> {
+  getByTestId(id: string): L;
+  getByRole(role: never, options: { name: string; exact: boolean }): L;
+  getByLabel(text: string, options: { exact: boolean }): L;
+  getByPlaceholder(text: string, options: { exact: boolean }): L;
+  getByText(text: string, options: { exact: boolean }): L;
+  locator(selector: string): L;
+}
+
+/**
+ * Live Playwright locator for a spec — the ONE place that maps specs to Playwright calls.
+ * Pass `testIdAttribute` to express test ids as CSS (no process-global setting needed);
+ * omit it inside a Playwright Test project whose config already sets testIdAttribute.
+ */
+export function toPlaywrightLocator<L>(page: LocatorHost<L>, spec: LocatorSpec, testIdAttribute?: string): L {
+  switch (spec.strategy) {
+    case "testId":
+      return testIdAttribute ? page.locator(`[${testIdAttribute}=${JSON.stringify(spec.value)}]`) : page.getByTestId(spec.value);
+    case "role":
+      return page.getByRole(spec.role as never, { name: spec.value, exact: true });
+    case "label":
+      return page.getByLabel(spec.value, { exact: true });
+    case "placeholder":
+      return page.getByPlaceholder(spec.value, { exact: true });
+    case "text":
+      return page.getByText(spec.value, { exact: true });
+    default:
+      return page.locator(spec.value);
+  }
+}
+
 /** CSS selector of the elements collectCandidates() describes (same order). */
 export function candidateSelector(testIdAttr: string): string {
   const attrs = ["data-testid", "data-test", "data-qa", "data-cy", "data-test-id", testIdAttr];

@@ -3,7 +3,9 @@
  * Locator priority: getByTestId > getByRole > getByLabel > getByPlaceholder > getByText > semantic CSS.
  * No XPath, no generated class names.
  */
-import { locatorCandidates, type Fingerprint } from "@/lib/healing/scoring";
+import { fingerprintOf, locatorCandidates } from "@/lib/healing/scoring";
+
+export { fingerprintOf };
 import type { ExplorationResult, ObservedElement } from "@/lib/pipeline/types";
 import type { LocatorRegistry, PageModel, RegistryEntry, TestPlan } from "./model";
 
@@ -60,23 +62,6 @@ export function chooseTestIdAttribute(x: ExplorationResult): string {
   let n = 0;
   for (const [attr, c] of counts) if (c > n || (c === n && attr === "data-testid")) [best, n] = [attr, c];
   return best;
-}
-
-export function fingerprintOf(e: ObservedElement): Fingerprint {
-  return {
-    role: e.role,
-    name: e.name,
-    tag: e.tag,
-    landmark: e.landmark,
-    text: e.name,
-    testId: e.testId,
-    testIdAttribute: e.testIdAttribute,
-    id: e.id,
-    inputType: e.inputType,
-    placeholder: e.placeholder,
-    label: e.label,
-    href: e.href,
-  };
 }
 
 /** Login page = the start page when the Explorer logged in with credentials. */

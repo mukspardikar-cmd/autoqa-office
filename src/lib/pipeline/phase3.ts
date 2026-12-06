@@ -79,7 +79,7 @@ export async function runScripting(run: Run, approved: TestCase[], deps: Phase3D
     }
 
     // ---- render + write
-    const scoringSource = await loadScoringSource();
+    const scoringSource = loadScoringSource();
     const project = render({
       baseUrl: originOf(x.startUrl),
       requirements: run.requirements,
