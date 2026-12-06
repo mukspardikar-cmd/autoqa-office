@@ -1,55 +1,146 @@
 # AutoQA Office
 
-A website-agnostic AI test-automation platform. Upload a Functional Requirement Document (FRD) and a target URL. An office of animated agent robots then parses the FRD, explores the live site in a real browser, maps requirements to the UI, and drafts traceable test cases for your review. Once you approve them, it generates Playwright scripts (Phase 3).
+**An office of AI robot agents that turns a requirements document into a self-healing Playwright test suite, with a human approving every step that matters.**
 
-> **Status: Phase 2 of 3.**
-> - **Real:** intake, FRD parsing, AI requirement extraction, Playwright exploration, UI mapping, AI test-case generation, the editable review grid, Excel/CSV export and the approval gate.
-> - **Phase 3 preview (mock, clearly labelled):** script generation, suite execution and regression/self-healing.
->
-> See [`docs/DEVELOPMENT_CHECKLIST.md`](docs/DEVELOPMENT_CHECKLIST.md).
+![AutoQA Office demo](docs/autoqa-office-demo.gif)
 
-## Quick start
+AutoQA Office is a website-agnostic test-automation platform. You upload a Functional Requirement Document (FRD) and a target URL. The app then:
 
-Requires **Node.js 20.9 or newer** (Node 22 LTS recommended).
+- extracts requirements with AI
+- explores the live site in a real browser
+- drafts traceable test cases for your review
+- after you approve them, generates and runs a Page Object Model Playwright suite
 
-```bash
-cd autoqa-office
-npm install                        # installs the Phase 2 deps: pdfjs-dist, mammoth, xlsx (SheetJS CDN), playwright
-npx playwright install chromium    # one-time browser download for the Explorer Agent
-npm run dev                        # http://localhost:3000
+When the site changes, Regression Mode compares the live UI with the saved baseline, heals broken locators safely, and asks you to approve every locator patch.
+
+The whole pipeline is shown live as an animated office, where each agent is a robot walking between desks.
+
+## How it works
+
+```
+FRD (PDF · DOCX · MD · TXT · pasted)
+  → AI requirement extraction (REQ-01, REQ-02 …)
+  → Playwright exploration of the live site (Accessibility Tree + DOM)
+  → AI test cases: positive, negative, boundary, validation, navigation, workflow
+  → Human review: edit · add · delete · filter · export to Excel / CSV · approve
+  → Page Object Model classes + Playwright specs + locator registry
+  → Run Suite: live results + Playwright HTML report
+  → Regression Mode: baseline diff, impacted tests first, self-healing, human approval of patches
 ```
 
-Put your key in `.env.local`: `LLM_PROVIDER=gemini` plus `GEMINI_API_KEY=…`; see `.env.example`. Without a key the app still runs, but every agent output is labelled **"Demo fallback · not AI"**.
+## Meet the office
 
-Click **Load SauceDemo sample**, then **Start AutoQA Pipeline**.
+| Robot | Role | Desk |
+|---|---|---|
+| **Rexi** | Reception: checks in the FRD, URL and (server-only) credentials | Reception Desk |
+| **Ana** | Analyst: parses the FRD and extracts requirements, flows, rules and edge cases | FRD Analysis Desk |
+| **Scout** | Explorer: crawls the site in headless Chromium and maps the UI to requirements | Browser Lab |
+| **Quinn** | QA Lead: writes traceable test cases and slides the sheet to you for review | QA Review Desk |
+| **Dev** | Automation Engineer: generates POM classes, specs and the locator registry, then runs the suite | Playwright Dev Desk |
+| **Medic** | Self-Healer: regression scans, locator healing and patch proposals | Regression / QA Ops |
 
-| Command | What it does |
+Speech bubbles show the agents' real log messages, streamed from the server with Server-Sent Events.
+
+## Key features
+
+- **Real AI, honestly labelled:** Gemini, OpenAI or Anthropic return schema-validated JSON. Without a key, a rule-based fallback runs, and its output is always labelled "Demo fallback · not AI".
+- **Requirement traceability:** every test case references a `REQ-ID` and elements the Explorer actually observed. Generated specs are tagged `@REQ-xx`, `@TC-xxx` and `@regression`.
+- **Website-agnostic exploration:**
+  - logs in with credentials or a `storageState.json`
+  - crawls the same site only, never submitting forms or clicking logout, delete or pay
+  - detects CAPTCHA and MFA and never bypasses them
+- **Human approval gate:** scripts are generated only from the cases you approve.
+- **Semantic locators:** priority is `getByTestId` > `getByRole` > `getByLabel` > `getByPlaceholder` > `getByText` > semantic CSS. There is no XPath, and dynamic class names are never used.
+- **Locator registry:** `locators/registry.json` stores each element's primary locator, fallbacks and a semantic fingerprint (role, accessible name, tag, landmark, test id …).
+- **Self-healing that doesn't hide bugs:** when a locator breaks, the fixture ranks live elements by similarity.
+  - It retries only when the match is confident and clearly better than the alternatives, and never onto destructive controls.
+  - Every patch waits for your approval before the registry changes.
+  - Each failure gets exactly one category: broken locator, application bug, auth/session, network/environment, test data or test script.
+- **Regression Mode:**
+  - compares the semantic UI of every explored page with the saved baseline
+  - ignores elements that are merely hidden, such as a closed menu
+  - runs impacted tests first, then the rest
+  - shows changed elements, healing proposals and genuine failures side by side
+- **Generated code viewer:** a syntax-highlighted file tree, a requirement → test → result traceability view, and a ZIP download of the project.
+- **Excel and CSV exports** of the reviewed test cases (SheetJS).
+
+## Tech stack
+
+| Layer | Technology |
 |---|---|
-| `npm run dev` | Development server |
-| `npm run verify` | typecheck + lint + production build |
-| `npm test` | Unit + integration tests (integration launches real Chromium against a local fixture shop; no internet needed) |
+| UI | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Framer Motion |
+| Real-time | Next.js Route Handlers + Server-Sent Events (with `Last-Event-ID` replay) |
+| Browser automation | Playwright 1.65 (`ariaSnapshot` Accessibility Tree + DOM inspection), Playwright Test for generated suites |
+| Documents | `pdfjs-dist` (PDF), `mammoth` (DOCX), Markdown / text |
+| AI | Provider-independent REST client for Gemini, OpenAI and Anthropic; JSON-schema validation, retries, fallback model |
+| Export | SheetJS (`xlsx`), RFC 4180 CSV, a built-in ZIP writer |
+
+## Setup (Windows)
+
+Requires **Node.js 20.9+** (Node 22 LTS recommended) and Git.
+
+```powershell
+git clone <your-repo-url> autoqa-office
+cd autoqa-office
+npm install
+npx playwright install chromium
+copy .env.example .env.local
+```
+
+Edit `.env.local` and set your AI provider, for example:
+
+```
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=your-key-here
+GEMINI_MODEL=gemini-3.5-flash-lite
+```
+
+Then start the app:
+
+```powershell
+npm run dev
+```
+
+Open http://localhost:3000.
+
+1. Click **Load SauceDemo sample**.
+2. Enter the login credentials SauceDemo shows on its own login page.
+3. Click **Start AutoQA Pipeline**.
+
+## Tests
+
+| Command | What it runs |
+|---|---|
+| `npm run verify` | Typecheck, lint and production build |
+| `npm test` | Unit and integration tests. Integration tests drive real Chromium against a local fixture shop that can simulate a new release; no internet needed. |
 | `npm run test:unit` / `npm run test:integration` | Each suite on its own |
-| `npm run test:live` | Real exploration of https://www.saucedemo.com, plus the AI pipeline if a key is configured (internet needed) |
-| `npm run test:e2e` | Dashboard E2E (starts `next dev` with AI disabled; explores a local fixture shop) |
+| `npm run test:e2e` | Dashboard end-to-end, from intake to regression and patch approval. AI is disabled. |
+| `npm run test:live` | Real SauceDemo exploration, plus a Gemini smoke test if a key is configured. Needs internet and may use API quota. |
 
-## How a run works
+The full requirement traceability audit, with evidence for every requirement, is in **[docs/AUDIT.md](docs/AUDIT.md)**.
 
-1. **Rexi (Reception)** checks in the FRD and URL. Credentials and `storageState.json` stay on the server and are never logged or streamed.
-2. **Ana (Analyst):**
-   - Parses PDF (`pdfjs-dist`), DOCX (`mammoth`), Markdown, TXT or pasted text, reporting per-page progress.
-   - The LLM extracts requirements, user flows, business rules, edge cases and acceptance criteria as schema-validated JSON, with `REQ-xx` IDs.
-3. **Scout (Explorer):**
-   - Launches headless Chromium, logs in with credentials or restores `storageState`. It never bypasses CAPTCHA or MFA.
-   - Crawls the same origin safely: follows links and navigation-style buttons, and never submits forms or clicks logout, delete, pay or add-to-cart.
-   - Reads `page.ariaSnapshot()` / `ariaSnapshotJSON()` plus DOM attributes, then maps the requirements to the observed UI and reports any gaps.
-4. **Quinn (QA Lead):** produces positive, negative, boundary, validation, navigation and workflow cases. Every case must reference a real requirement **and** observed elements; anything else is rejected.
-5. **You:** edit, add, delete, filter and search the cases, include or exclude them, export to **Excel or CSV**, then **Approve**.
-6. **Phase 3 preview:** script generation, running and regression.
+## Security
 
-Run artefacts are written to `runs/<runId>/`: parsed requirements, exploration, the aria-snapshot baseline, and draft/approved cases.
+- **API keys:** read only on the server from `.env.local`, which is git-ignored. They are never sent to the browser, SSE events, logs, exports or generated code.
+- **Login credentials and `storageState`:**
+  - kept only in server memory and wiped after a time limit
+  - never logged, streamed or written to disk
+  - passed to the test process only as environment variables, and scrubbed from its output
+- **Generated tests:** they read credentials from `AUTOQA_USERNAME` / `AUTOQA_PASSWORD` at run time and fill them without writing the values into reports.
+- **No arbitrary code execution:** AI output is structured data validated against the observed UI. Code is rendered only from fixed templates. Generated files are hash-checked before every run, and modified projects are refused.
+- **Controlled browser execution:**
+  - one suite at a time, with a hard timeout
+  - an allow-listed child-process environment with no API keys
+  - safe crawling rules
+- **Run artefacts:** stored in the git-ignored `runs/` folder; the report endpoint blocks path traversal.
 
-## Docs
+## Documentation
 
-- [`AUTOQA_REQUIREMENTS.md`](AUTOQA_REQUIREMENTS.md): original specification
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): structure, event contract, dependencies, security
-- [`docs/DEVELOPMENT_CHECKLIST.md`](docs/DEVELOPMENT_CHECKLIST.md): progress per phase
+- [docs/AUDIT.md](docs/AUDIT.md): requirement traceability audit (Pass / Partial / Fail with evidence)
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): structure, event contract, security rules, dependencies
+- [docs/DEVELOPMENT_CHECKLIST.md](docs/DEVELOPMENT_CHECKLIST.md): what was built and verified
+- [AUTOQA_REQUIREMENTS.md](AUTOQA_REQUIREMENTS.md): original specification
+
+## Author
+
+**Mukta Pardikar**

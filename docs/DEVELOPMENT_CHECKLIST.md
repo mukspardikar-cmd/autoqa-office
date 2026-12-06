@@ -6,7 +6,7 @@
 - [x] Animated office: 6 stations, 6 robots, choreography, speech bubbles, station effects
 - [x] SSE endpoint with replay and Last-Event-ID; intake form; 4 workspace tabs; demo FRD
 
-## Phase 2 — Real AI + Playwright ✅ implemented (awaiting your local verification)
+## Phase 2 — Real AI + Playwright ✅ (verified locally)
 
 - [x] FRD parser: PDF (pdfjs-dist, per-page progress), DOCX (mammoth), MD, TXT, pasted; empty, corrupted, encrypted, image-only and unsupported files handled
 - [x] Provider-independent LLM layer (Gemini / OpenAI / Anthropic over REST), server-only keys, JSON-schema structured output, validation, retries with feedback, redacted errors
@@ -19,16 +19,25 @@
 - [x] Editable review grid: edit title/priority/type/steps/expected, include/exclude, add, delete, filter (REQ / priority / type), search, validation before approval, approve selected
 - [x] Excel (SheetJS: headers, column widths, autofilter, About sheet) and CSV (RFC 4180 escaping, BOM, formula-injection guard) exports of selected cases
 - [x] Office UI driven by real events: Browser Lab monitor shows the live URL; AI/fallback badges; error banner; SSE disconnect handling
-- [x] Run artefacts persisted to `runs/<runId>/` (incl. aria baseline for Phase 3)
+- [x] Run artefacts persisted to `runs/<runId>/` (incl. the aria baseline used by Regression Mode)
 - [x] Unit tests (44), integration tests (5, real Chromium), live SauceDemo/AI tests, dashboard E2E (4)
-- [ ] **On your machine:** `npm install`, `npx playwright install chromium`, `npm run verify`, `npm test`, `npm run test:live`, `npm run test:e2e`
+- [x] Verified on Windows: `npm run verify`, `npm test`, `npm run test:live` (Gemini), `npm run test:e2e`
 
-## Phase 3 — Code generation, self-healing, regression
+## Phase 3 — Code generation, self-healing, regression ✅ (verified locally: `npm run verify`, `npm test` 105 passed, `npm run test:e2e` 4 passed)
 
-- [ ] Locator strategy: getByTestId > getByRole > getByLabel > getByPlaceholder > getByText > semantic CSS (Explorer already records the best locator per element; SauceDemo needs `testIdAttribute: "data-test"`)
-- [ ] POM generator (`pages/*.page.ts`) and spec generator (`tests/*.spec.ts`, `@REQ-xx` `@regression`)
-- [ ] `locators/registry.json` with primary, fallbacks and fingerprint
-- [ ] Self-healing fixture (TimeoutError → semantic match → retry → patch for approval)
-- [ ] Run Suite with live results and HTML report; record Actual Result and Execution Status
-- [ ] Regression: diff against `runs/<id>/snapshots/baseline.json`, impacted tests first, healed-vs-bug classification
-- [ ] ZIP download
+- [x] Human approval gate: scripts only from cases approved with **Approve & Generate Scripts**
+- [x] Automation Engineer Agent: structured action plans (AI, validated against observed UI; labelled rule-based fallback); non-automatable cases become `test.fixme` with the reason
+- [x] Locator strategy: getByTestId > getByRole > getByLabel > getByPlaceholder > getByText > semantic CSS, one shared module (`lib/healing/scoring.ts`); no XPath or dynamic classes
+- [x] POM generator (`pages/*.page.ts`) and spec generator (`tests/*.spec.ts`, tagged `@REQ-xx` `@TC-xxx` `@regression`), test data and runtime credentials kept out of the code
+- [x] `locators/registry.json` with primary, fallbacks, semantic fingerprint and change history
+- [x] Self-healing fixture: missing element → registry fallbacks → semantic ranking → retry only when confident and non-destructive; every patch logged for human approval; failures classified (broken locator, application bug, auth, environment, test data, test script)
+- [x] Run Suite in a controlled Playwright process: live results, duration, errors, requirement traceability, Playwright HTML report
+- [x] Regression Mode: baseline diff of every explored page (hidden elements ignored), impacted tests first, healing proposals with approve/reject, genuine failures by category
+- [x] Generated Code tab: syntax-highlighted file tree, traceability view, ZIP download
+- [x] Security: credentials in memory only (TTL), scrubbed output, allow-listed child environment, hash-checked generated files, report path-traversal guard
+- [x] Tests: unit (scoring, planner, renderer, manifest, proposals, summary, ZIP, generated-code syntax), integration (full approval → suite → regression → patch flow, select options, regression scan), dashboard E2E through regression
+- [x] Requirement traceability audit: [`docs/AUDIT.md`](AUDIT.md)
+
+## Future work
+
+See the "Future work" section in [`docs/AUDIT.md`](AUDIT.md): persisted runs, re-approval, dropdown options in the Explorer, more live provider runs, sandboxed execution.

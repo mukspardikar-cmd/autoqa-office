@@ -4,23 +4,26 @@ Authoritative spec: [`AUTOQA_REQUIREMENTS.md`](../AUTOQA_REQUIREMENTS.md). The p
 
 ## Folder structure
 
-Legend: **[P1]** Phase 1 · **[P2]** Phase 2 (built) · **[P3]** planned.
+Legend: **[P1]** Phase 1 · **[P2]** Phase 2 · **[P3]** Phase 3. All three phases are built and verified; see [`AUDIT.md`](AUDIT.md).
 
 ```
 autoqa-office/
 ├─ demo/sample_saucedemo_frd.md                [P1] sample FRD → https://www.saucedemo.com
-├─ e2e/phase1.spec.ts                          [P1+P2] dashboard E2E (playwright.e2e.config.ts)
+├─ e2e/phase1.spec.ts                          [P1–P3] dashboard E2E, intake → regression (playwright.e2e.config.ts)
+├─ scripts/embed-scoring.mjs                   [P3] embeds healing/scoring.ts as a string module (runs before dev/build/test)
 ├─ tests/                                      [P2] playwright.config.ts projects
-│  ├─ unit/        llm · frd-parser · agents · export · orchestrator
-│  ├─ integration/ explorer.spec.ts            real Chromium vs local fixture shop
+│  ├─ unit/        llm · frd-parser · agents · export · orchestrator · ui-labels · phase3
+│  ├─ integration/ explorer · phase3 · select-option · regression-scan   real Chromium vs local fixture shop (v1/v2 releases)
 │  ├─ live/        saucedemo.spec.ts           real SauceDemo (+ AI when a key is configured)
 │  └─ fixtures/    shop-site.ts · exploration.ts · FRD PDF/DOCX + corrupted files
 ├─ src/
 │  ├─ app/api/
 │  │  ├─ runs/route.ts                         [P2] multipart intake → runId (FRD bytes + server-only secrets)
 │  │  ├─ runs/[id]/events/route.ts             [P1] SSE (replay + Last-Event-ID)
-│  │  ├─ runs/[id]/approve/route.ts            [P2] validated, reviewed cases → Phase 3 preview
-│  │  ├─ runs/[id]/run · regression            [P1 preview → P3]
+│  │  ├─ runs/[id]/approve/route.ts            [P2/P3] human approval gate → script generation
+│  │  ├─ runs/[id]/run · regression            [P3] Run Suite · Regression Mode
+│  │  ├─ runs/[id]/proposals/[pid]             [P3] approve / reject a locator patch
+│  │  ├─ runs/[id]/report/[...path] · zip      [P3] Playwright HTML report · ZIP of the generated project
 │  │  ├─ export/route.ts                       [P2] POST → .xlsx (SheetJS) or .csv
 │  │  ├─ status/route.ts                       [P2] AI provider status (no key material)
 │  │  └─ demo/frd/route.ts                     [P1]
@@ -34,9 +37,12 @@ autoqa-office/
 │     ├─ export/ columns · csv · xlsx          [P2]
 │     ├─ pipeline/ orchestrator · run-store · persistence · testcase-validation · types · agents (choreography)
 │     │           phase3.ts                    scripts → run suite → regression → patch approval
-│     ├─ codegen/ · healing/                   [P3]
+│     ├─ codegen/  planner · registry · render · templates · generate   [P3] action plans → POM, specs, registry, fixture
+│     ├─ healing/  scoring.ts (+ embedded copy)                         [P3] locator priority, fingerprints, similarity, heal decisions
+│     ├─ runner/   runner.ts                                            [P3] controlled Playwright child process
+│     ├─ regression/ scan.ts                                            [P3] baseline diff, broken locators, impact analysis
 │     └─ validation.ts
-└─ runs/<runId>/                               [P2] requirements.json · exploration.json · snapshots/baseline.json · testcases.*.json
+└─ runs/<runId>/                               requirements · exploration · snapshots/baseline · testcases.* · automation-plans · generated/ · reports/ · results/ · healing/patches.json
 ```
 
 ## Event contract (stable across phases)
@@ -47,11 +53,13 @@ Stages: `idle → intake → analyzing → exploring → generating → review (
 
 Phase 2 events: `ai-status` (AI vs fallback, with the reason), `browser` (the page the Explorer is on), `requirements` / `mapping` / `testcases` (each with `source: ai | fallback`) and `exploration` (a trimmed summary with no aria YAML and no secrets).
 
-## Honesty & security rules (Phase 2)
+Phase 3 events: `artifacts` (generated files + traceability), `suite-start`, `test-result` (live), `results` (with a summary that counts every failure in exactly one category), `regression` (baseline diff and impacted tests) and `healing` (locator patch proposals and their approval status).
+
+## Honesty & security rules
 
 - **AI vs fallback.** No key, or a failed AI call, switches the run to a rule-based fallback. It is announced over SSE, labelled on every artefact ("Demo fallback · not AI"), and recorded in exports.
 - **Traceability.** The mapper discards element refs the Explorer didn't observe. The QA Lead rejects cases for unknown or unmapped requirements, or with no observed element. Reviewer-added cases are labelled `manual`.
-- **Secrets.** API keys are read from `process.env` on the server only and sent only in request headers; errors are redacted. Credentials and storageState live in `run.secrets` (never emitted), are scrubbed from every string the Explorer returns, and are dropped after exploration.
+- **Secrets.** API keys are read from `process.env` on the server only and sent only in request headers; errors are redacted. Credentials and storageState live in `run.secrets` (never emitted), are scrubbed from every string the Explorer returns, and are kept in server memory only (wiped after `AUTOQA_SECRET_TTL_MS`) so the generated suite can log in. They reach the test process only as environment variables, and its output is scrubbed.
 - **Safe exploration.** Same-origin only, bounded by pages, depth and time. The Explorer never submits forms (except the optional login), never clicks logout, delete, pay or add-to-cart, and stops at CAPTCHA/MFA.
 
 ## Dependencies
@@ -70,8 +78,8 @@ Phase 2 events: `ai-status` (AI vs fallback, with the reason), `browser` (the pa
 | `mammoth` 1.11 | P2 | DOCX text extraction |
 | `xlsx` 0.20.3 (SheetJS, official CDN tarball) | P2 | Excel export (the npm registry copy is stale at 0.18.5) |
 | — | P2 | LLM providers via plain `fetch` (no SDKs); JSON-schema validation built in (`lib/llm/schema.ts`), so no `zod` |
-| `jszip` | P3 | ZIP download of the generated project |
-| `shiki` (optional) | P3 | Richer syntax highlighting than the built-in highlighter |
+| — | P3 | ZIP download via a built-in store-only ZIP writer (`lib/export/zip.ts`), so no `jszip` |
+| — | P3 | Syntax highlighting via the built-in highlighter (Shiki is listed as future work) |
 
 ### Spec note — accessibility API
 
