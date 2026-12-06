@@ -219,8 +219,10 @@ export function mergeProposals(run: Run, incoming: Omit<HealingProposal, "id">[]
   }
 }
 
-function summarize(kind: SuiteSummary["kind"], items: TestResult[], outcomes: RunOutcome[], startedAt: string, reports: SuiteSummary["reports"]): SuiteSummary {
+export function summarize(kind: SuiteSummary["kind"], items: TestResult[], outcomes: RunOutcome[], startedAt: string, reports: SuiteSummary["reports"]): SuiteSummary {
   const failed = items.filter((r) => r.category !== null).length;
+  const byCategory: SuiteSummary["byCategory"] = {};
+  for (const r of items) if (r.category) byCategory[r.category] = (byCategory[r.category] ?? 0) + 1;
   const skipped = items.filter((r) => r.status === "skipped").length;
   const statuses = outcomes.map((o) => o.status);
   const status: SuiteSummary["status"] = statuses.includes("error")
@@ -240,11 +242,29 @@ function summarize(kind: SuiteSummary["kind"], items: TestResult[], outcomes: Ru
     failed,
     skipped,
     healed: items.filter((r) => r.healed.length > 0).length,
+    byCategory,
     durationMs: outcomes.reduce((n, o) => n + o.durationMs, 0),
     startedAt,
     reports,
     message: outcomes.map((o) => o.message).filter(Boolean).join(" ") || null,
   };
+}
+
+const CATEGORY_TEXT: Record<FailureCategory, string> = {
+  "broken-locator": "broken locator",
+  "application-bug": "application bug",
+  auth: "auth/session",
+  environment: "network/environment",
+  "test-data": "test data",
+  "test-script": "test script",
+  unknown: "unclassified",
+};
+
+/** "1 test data, 2 application bug" — every failure appears in exactly one category. */
+export function failureBreakdown(summary: SuiteSummary): string {
+  return Object.entries(summary.byCategory)
+    .map(([k, n]) => `${n} ${CATEGORY_TEXT[k as FailureCategory]}`)
+    .join(", ");
 }
 
 async function guardScripts(run: Run): Promise<string | null> {
@@ -309,7 +329,7 @@ export async function runSuite(run: Run, deps: Phase3Deps = {}): Promise<void> {
       summary.status === "error" || summary.status === "timedout"
         ? summary.message ?? "The suite could not complete."
         : summary.failed
-          ? `${summary.passed}/${summary.total} passed, ${summary.failed} failed${summary.skipped ? `, ${summary.skipped} skipped` : ""} — check the failures.`
+          ? `${summary.passed}/${summary.total} passed, ${summary.failed} failed (${failureBreakdown(summary)})${summary.skipped ? `, ${summary.skipped} skipped` : ""} — check the failures.`
           : `All ${summary.passed} executed test(s) passed${summary.skipped ? ` (${summary.skipped} skipped)` : ""}! 🎉`;
     emit(run, { type: "stage", stage: "complete", agent: "engineer", message: msg });
     emit(run, { type: "done", summary: "Suite finished." });
@@ -400,7 +420,6 @@ export async function runRegression(run: Run, note: string, deps: Phase3Deps = {
     const summary = summarize("regression", all, outcomes, startedAt, reports);
     finishResults(run, all, summary);
     await saveRunArtifact(run.id, "results/regression.json", { report: scan.report, summary, items: all, proposals: run.proposals });
-    const genuine = all.filter((r) => r.category && r.category !== "broken-locator").length;
     const pending = run.proposals.filter((p) => p.status === "pending").length;
     emit(run, {
       type: "stage",
@@ -409,7 +428,7 @@ export async function runRegression(run: Run, note: string, deps: Phase3Deps = {
       message:
         summary.status === "error"
           ? summary.message ?? "Regression could not complete."
-          : `${summary.passed}/${summary.total} passed · ${summary.healed} healed at runtime · ${genuine} genuine failure(s) · ${pending} locator patch(es) awaiting your approval.`,
+          : `${summary.passed}/${summary.total} passed${summary.skipped ? ` · ${summary.skipped} skipped` : ""} · ${summary.healed} healed at runtime · ${summary.failed} failed${summary.failed ? ` (${failureBreakdown(summary)})` : ""} · ${pending} locator patch(es) awaiting your approval.`,
     });
     emit(run, { type: "done", summary: "Regression finished." });
   } catch (e) {

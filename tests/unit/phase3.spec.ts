@@ -7,9 +7,10 @@ import type { TestPlan } from "@/lib/codegen/model";
 import { planWithHeuristics, sanitizePlan } from "@/lib/codegen/planner";
 import { buildModel, chooseTestIdAttribute, loginFormRefs } from "@/lib/codegen/registry";
 import { renderProject } from "@/lib/codegen/render";
+import ts from "typescript";
 import { createZip, crc32 } from "@/lib/export/zip";
 import { decide, locatorCandidates, looksDynamic, rankCandidates, scoreCandidate, similarity, type Candidate, type Fingerprint } from "@/lib/healing/scoring";
-import { decideProposal, mergeProposals, proposalsFromRuntime, toResult } from "@/lib/pipeline/phase3";
+import { decideProposal, failureBreakdown, mergeProposals, proposalsFromRuntime, summarize, toResult } from "@/lib/pipeline/phase3";
 import { createRun, secretsFor } from "@/lib/pipeline/run-store";
 import type { ExplorationResult, ObservedElement, PipelineEvent, Requirement, TestCase, TraceEntry } from "@/lib/pipeline/types";
 import { scrub } from "@/lib/runner/runner";
@@ -289,7 +290,7 @@ test("reducer: live results, summary, regression report and proposals", () => {
   s = pipelineReducer(s, ev({ type: "test-result", item: { ...r1, testCaseId: "TC-002", status: "failed", category: "application-bug", error: "boom" } }, 4));
   expect(s.runCounts).toEqual({ passed: 1, failed: 1 });
   expect(s.execution).toMatchObject({ kind: "suite", total: 2 });
-  const summary = { kind: "suite" as const, status: "failed" as const, total: 2, passed: 1, failed: 1, skipped: 0, healed: 0, durationMs: 2, startedAt: "t", reports: [], message: null };
+  const summary = { kind: "suite" as const, status: "failed" as const, total: 2, passed: 1, failed: 1, skipped: 0, healed: 0, byCategory: { "application-bug": 1 }, durationMs: 2, startedAt: "t", reports: [], message: null };
   s = pipelineReducer(s, ev({ type: "results", items: [r1], summary }, 5));
   expect(s.summary).toEqual(summary);
   expect(s.execution).toBeNull();
@@ -298,3 +299,26 @@ test("reducer: live results, summary, regression report and proposals", () => {
 });
 
 void buildModel;
+
+test("summary: every failed test is counted in exactly one category", () => {
+  const items = [
+    toResult(raw({}), TRACE),
+    toResult(raw({ title: "TC-002 x", tags: ["@TC-002"], status: "failed", error: "Option missing", diagnosis: { category: "test-data" } }), TRACE),
+    toResult(raw({ title: "TC-003 x", tags: ["@TC-003"], status: "failed", error: "gone", diagnosis: { category: "broken-locator" } }), TRACE),
+    toResult(raw({ title: "TC-004 x", tags: ["@TC-004"], status: "timedOut", error: "Test timeout" }), TRACE),
+    toResult(raw({ title: "TC-005 x", tags: ["@TC-005"], status: "skipped", expected: "skipped", skipReason: "fixme" }), TRACE),
+  ];
+  const out = { status: "failed" as const, durationMs: 1, tests: [], outputTail: "", exitCode: 1, message: null };
+  const s = summarize("regression", items, [out], "t", []);
+  expect(s).toMatchObject({ total: 5, passed: 1, failed: 3, skipped: 1, byCategory: { "test-data": 1, "broken-locator": 1, environment: 1 } });
+  expect(Object.values(s.byCategory).reduce((a, b) => a + (b ?? 0), 0)).toBe(s.failed);
+  expect(s.passed + s.failed + s.skipped).toBe(s.total);
+  expect(failureBreakdown(s)).toBe("1 test data, 1 broken locator, 1 network/environment");
+});
+
+test("every generated TypeScript file is syntactically valid", () => {
+  for (const f of project().files.filter((x) => x.language === "typescript")) {
+    const out = ts.transpileModule(f.content, { fileName: f.path, reportDiagnostics: true, compilerOptions: { module: ts.ModuleKind.CommonJS } });
+    expect(out.diagnostics?.map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n")) ?? [], f.path).toEqual([]);
+  }
+});

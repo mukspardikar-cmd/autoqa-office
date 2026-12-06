@@ -104,8 +104,8 @@ export function RegressionTab({ canRun, busy, running, report, proposals, result
     }
   }
 
-  const genuine = results.filter((r) => r.category && r.category !== "broken-locator");
-  const brokenResults = results.filter((r) => r.category === "broken-locator");
+  const failed = results.filter((r) => r.category);
+  const genuine = failed.filter((r) => r.category !== "broken-locator");
   const actionable = proposals.filter((p) => p.newLocator);
   const unhealable = proposals.filter((p) => !p.newLocator);
 
@@ -195,7 +195,7 @@ export function RegressionTab({ canRun, busy, running, report, proposals, result
             {actionable.length ? actionable.map((p) => <ProposalCard key={p.id} p={p} busy={busy} onDecide={onDecide} />) : <p className="text-xs text-slate-500">No proposals.</p>}
           </section>
 
-          {(unhealable.length > 0 || brokenResults.length > 0) && (
+          {unhealable.length > 0 && (
             <section className="space-y-2">
               <h3 className="text-sm font-semibold text-rose-300">Broken locators without a safe match ({unhealable.length})</h3>
               {unhealable.map((p) => (
@@ -204,12 +204,14 @@ export function RegressionTab({ canRun, busy, running, report, proposals, result
             </section>
           )}
 
-          <section className="space-y-2" data-testid="genuine-failures">
-            <h3 className="text-sm font-semibold text-rose-300">Genuine failures ({genuine.length})</h3>
-            {genuine.length ? (
+          <section className="space-y-2" data-testid="failures">
+            <h3 className="text-sm font-semibold text-rose-300">
+              Failed tests ({failed.length}) <span className="font-normal text-slate-500">— {genuine.length} not caused by a locator</span>
+            </h3>
+            {failed.length ? (
               <ul className="space-y-1 text-xs">
-                {genuine.map((r) => (
-                  <li key={r.testCaseId} className="flex flex-wrap items-center gap-2">
+                {failed.map((r) => (
+                  <li key={r.testCaseId} className="flex flex-wrap items-center gap-2" data-testid="failure-row" data-category={r.category!}>
                     <Badge tone={CATEGORY_LABEL[r.category!].tone}>{CATEGORY_LABEL[r.category!].label}</Badge>
                     <span className="font-mono text-slate-400">{r.testCaseId}</span>
                     <span className="text-slate-200">{r.title}</span>

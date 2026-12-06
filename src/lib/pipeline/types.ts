@@ -232,6 +232,8 @@ export interface SuiteSummary {
   failed: number;
   skipped: number;
   healed: number;
+  /** Every failed test is counted in exactly one category (sums to `failed`). */
+  byCategory: Partial<Record<FailureCategory, number>>;
   durationMs: number;
   startedAt: string;
   /** Same-origin URLs of the Playwright HTML report(s). */

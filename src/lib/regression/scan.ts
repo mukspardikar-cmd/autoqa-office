@@ -106,8 +106,25 @@ export async function scanRegression(opts: ScanOptions): Promise<ScanResult> {
   const entries = Object.values(registry.elements);
   const byPage = new Map<string, RegistryEntry[]>();
   for (const e of entries) byPage.set(e.page, [...(byPage.get(e.page) ?? []), e]);
-  // Login page first (unauthenticated), then the rest.
-  const pagePaths = [...byPage.keys()].sort((a, b) => (a === registry.loginPath ? -1 : b === registry.loginPath ? 1 : 0));
+  // Every page the Explorer saw (same origin) plus every page the registry uses; login page first
+  // (unauthenticated), then the rest in exploration order.
+  const origin = (() => {
+    try {
+      return new URL(registry.baseUrl).origin;
+    } catch {
+      return "";
+    }
+  })();
+  const explored: string[] = [];
+  for (const p of x.pages) {
+    try {
+      const u = new URL(p.url);
+      if ((!origin || u.origin === origin) && !explored.includes(u.pathname)) explored.push(u.pathname);
+    } catch {
+      /* ignore */
+    }
+  }
+  const pagePaths = [...new Set([...explored, ...byPage.keys()])].sort((a, b) => (a === registry.loginPath ? -1 : b === registry.loginPath ? 1 : 0));
 
   const changes: ElementChange[] = [];
   const pageErrors: string[] = [];
@@ -138,7 +155,10 @@ export async function scanRegression(opts: ScanOptions): Promise<ScanResult> {
           const r = await performLogin(page, opts.credentials, navTimeout);
           if (!r.ok) {
             pageErrors.push(`Login failed before scanning: ${r.note}`);
-          } else loggedIn = true;
+          } else {
+            loggedIn = true;
+            progress("Logged in — scanning the pages behind the login.");
+          }
         }
         progress(`Scanning ${path}…`);
         const resp = await page.goto(url, { timeout: navTimeout, waitUntil: "domcontentloaded" }).catch((e: Error) => {
@@ -152,12 +172,19 @@ export async function scanRegression(opts: ScanOptions): Promise<ScanResult> {
           pageErrors.push(`${path}: redirected to the login page — authentication/session problem (scan of this page skipped).`);
           continue;
         }
+        const live: Candidate[] = await page.evaluate(collectCandidates, registry.testIdAttribute);
         if (resp.status() >= 400) {
-          pageErrors.push(`${path}: HTTP ${resp.status()}`);
-          continue;
+          // Static SPA hosts (e.g. SauceDemo) answer deep links with 404 but still render the app.
+          // Only a page that rendered nothing usable is an error.
+          let known = 0;
+          for (const e of byPage.get(path) ?? []) if ((await toPwLocator(page, e.primary, registry.testIdAttribute).count().catch(() => 0)) > 0) known++;
+          if (known === 0 && live.filter((c) => c.visible).length < 3) {
+            pageErrors.push(`${path}: HTTP ${resp.status()} and the page rendered no usable content`);
+            continue;
+          }
+          progress(`${path} answered HTTP ${resp.status()} but rendered the app (single-page app host) — scanned.`);
         }
         scanned++;
-        const live: Candidate[] = await page.evaluate(collectCandidates, registry.testIdAttribute);
 
         // ---- registry locators
         for (const e of byPage.get(path) ?? []) {

@@ -110,8 +110,15 @@ export class HealingUi {
         if (count > 1) this.fail("broken-locator", \`"\${key}" (\${entry.primary.expr}) now matches \${count} elements — the locator is no longer unique; not healed automatically.\`);
         this.fail("application-bug", \`"\${key}" exists but \${!visible ? "is not visible" : "is disabled"} — the page state differs from the baseline; not healed.\`);
       }
-      // visible + enabled but still timed out: retry once with the normal timeout (slow page)
-      await run(first);
+      // The element is there, visible and enabled, yet the action did not complete: a slow page,
+      // or a problem with the step itself (wrong option, wrong value). Retry once — never heal.
+      try {
+        await run(first);
+      } catch (e) {
+        if (e instanceof AutoQaError) throw e;
+        const msg = e instanceof Error ? e.message.split("\\n")[0] : String(e);
+        this.fail("test-script", \`"\${key}" was found and actionable, but \${action} did not complete — check the step/test data (not a locator problem). \${msg}\`);
+      }
       return;
     }
     await this.checkAuth(entry);
@@ -205,7 +212,24 @@ export class HealingUi {
     return this.act(key, "click", (l, timeout) => l.click({ timeout }));
   }
   selectOption(key: string, option: string) {
-    return this.act(key, "select", (l, timeout) => l.selectOption({ label: option }, { timeout }).catch(async (e) => (isTimeout(e) ? Promise.reject(e) : l.selectOption(option, { timeout }))));
+    return this.act(key, "select", async (l, timeout) => {
+      // Resolve the option ourselves (by value OR visible label, exact first, then case-insensitive),
+      // so "az" and "Name (A to Z)" both work and a missing option is reported as test data.
+      const options = await l.evaluate(
+        (el) => Array.from((el as HTMLSelectElement).options ?? []).map((o) => ({ value: o.value, label: (o.label || o.textContent || "").trim() })),
+        undefined,
+        { timeout },
+      );
+      const want = option.trim().toLowerCase();
+      const hit =
+        options.find((o) => o.value === option) ??
+        options.find((o) => o.label === option) ??
+        options.find((o) => o.value.toLowerCase() === want || o.label.toLowerCase() === want);
+      if (!hit) {
+        this.fail("test-data", \`Option "\${option}" does not exist in "\${key}". Available: \${options.map((o) => \`"\${o.label}" (value "\${o.value}")\`).join(", ") || "none"}.\`);
+      }
+      await l.selectOption({ value: hit.value }, { timeout });
+    });
   }
   check(key: string) {
     return this.act(key, "check", (l, timeout) => l.check({ timeout }));

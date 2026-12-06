@@ -111,8 +111,13 @@ test("Run Suite executes the generated tests in a real Playwright process", asyn
 
 test("regression after a new release: changes, impacted tests, healing proposals, genuine failure", async () => {
   site.setRelease("v2");
+  site.setSpaStatus404(true); // deep links answer 404 like SauceDemo's static host — the scan must still read them
   await runRegression(run, "Checkout page redesigned");
+  site.setSpaStatus404(false);
   const report = last("regression")!.report;
+  // Logged in with the run's credentials and scanned every page the Explorer saw (not just the login page).
+  expect(report.pageErrors).toEqual([]);
+  expect(report.pagesScanned).toBe(new Set(run.exploration!.pages.map((p) => new URL(p.url).pathname)).size);
   expect(report.brokenLocators).toEqual(expect.arrayContaining(["LoginPage.loginButton", "CartPage.checkoutButton", "CheckoutStepOnePage.firstNameInput"]));
   expect(report.changes.some((c) => c.kind === "removed" && c.key === "CartPage.checkoutButton")).toBe(true);
   expect(report.impacted.map((i) => i.testCaseId)).toContain("TC-099");
@@ -131,6 +136,11 @@ test("regression after a new release: changes, impacted tests, healing proposals
   expect(tc13.status).toBe("failed");
   expect(tc13.category).toBe("application-bug");
   expect(summary.healed).toBeGreaterThanOrEqual(2);
+  // Every failure is counted in exactly one category, also in the stage message.
+  expect(Object.values(summary.byCategory).reduce((a, b) => a + (b ?? 0), 0)).toBe(summary.failed);
+  expect(summary.failed).toBe(items.filter((r) => r.status !== "passed" && r.status !== "skipped").length);
+  const done = events().filter((e) => e.type === "stage" && e.stage === "complete").at(-1) as { message: string };
+  expect(done.message).toContain(`${summary.failed} failed (1 application bug)`);
   expect(summary.reports.map((r) => r.label)).toEqual(["Impacted tests", "Remaining tests"].slice(0, summary.reports.length));
 
   // Proposals are pending — the registry file is untouched until a human decides.

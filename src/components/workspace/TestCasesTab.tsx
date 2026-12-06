@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   PRIORITIES,
@@ -95,6 +95,9 @@ export function TestCasesTab(props: Props) {
   const [fPri, setFPri] = useState("");
   const [fType, setFType] = useState("");
   const [busy, setBusy] = useState<null | "approve" | "xlsx" | "csv">(null);
+  // Synchronous guard: a second click before React re-renders the disabled button is ignored,
+  // and the first click is never lost to a pending state update.
+  const approving = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [showInvalid, setShowInvalid] = useState(false);
 
@@ -156,18 +159,21 @@ export function TestCasesTab(props: Props) {
   };
 
   async function approve() {
+    if (approving.current) return;
     setError(null);
     if (invalid.length) {
       setShowInvalid(true);
       setError(`${invalid.length} selected case(s) are incomplete: ${invalid.slice(0, 4).map((r) => `${r.id} (${rowProblems(r).join(", ")})`).join("; ")}`);
       return;
     }
+    approving.current = true;
     setBusy("approve");
     try {
       await props.onApprove(included.map(stripRow));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
+      approving.current = false;
       setBusy(null);
     }
   }
@@ -217,7 +223,9 @@ export function TestCasesTab(props: Props) {
 
   return (
     <div className="space-y-4">
-      {banner && (props.bannerSlot ? createPortal(banner, props.bannerSlot) : banner)}
+      {/* Render the banner in exactly one place: never inline first and then moved into the slot
+          (that remount could swallow the first click on "Approve & Generate Scripts"). */}
+      {banner && (props.bannerSlot === undefined ? banner : props.bannerSlot ? createPortal(banner, props.bannerSlot) : null)}
 
       <CoverageReport {...props} />
 

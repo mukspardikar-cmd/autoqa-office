@@ -40,13 +40,22 @@ function authed(req: http.IncomingMessage) {
 
 export type ShopRelease = "v1" | "v2";
 
-export async function startShopSite(): Promise<{ url: string; close: () => Promise<void>; hits: string[]; setRelease: (r: ShopRelease) => void }> {
+export async function startShopSite(): Promise<{
+  url: string;
+  close: () => Promise<void>;
+  hits: string[];
+  setRelease: (r: ShopRelease) => void;
+  /** Serve app pages with HTTP 404 like a static SPA host (SauceDemo does this for deep links). */
+  setSpaStatus404: (on: boolean) => void;
+}> {
   const hits: string[] = [];
   let release: ShopRelease = "v1";
+  let spa404 = false;
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     hits.push(`${req.method} ${url.pathname}`);
     const send = (code: number, html: string, headers: Record<string, string> = {}) => {
+      if (spa404 && code === 200 && url.pathname.endsWith(".html")) code = 404;
       res.writeHead(code, { "content-type": "text/html; charset=utf-8", ...headers });
       res.end(html);
     };
@@ -94,7 +103,7 @@ export async function startShopSite(): Promise<{ url: string; close: () => Promi
           page(
             "Shop — Products",
             `${header}<main><h1>Products</h1><p>Welcome back, ${SHOP_USER}!</p>
-             <label for="sort">Sort</label><select id="sort" data-test="product-sort"><option>Name (A to Z)</option><option>Price (low to high)</option></select>
+             <label for="sort">Sort</label><select id="sort" data-test="product-sort"><option value="az">Name (A to Z)</option><option value="lohi">Price (low to high)</option></select>
              <ul>${products
                .map(
                  (p) => `<li><a href="/item.html?id=${p.id}" data-test="item-${p.id}-title-link">${p.name}</a> $${p.price}
@@ -147,6 +156,9 @@ export async function startShopSite(): Promise<{ url: string; close: () => Promi
     hits,
     setRelease: (r) => {
       release = r;
+    },
+    setSpaStatus404: (on) => {
+      spa404 = on;
     },
     close: () => new Promise<void>((r) => server.close(() => r())),
   };

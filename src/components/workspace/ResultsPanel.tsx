@@ -37,6 +37,13 @@ export function SummaryBar({ summary, execution, live }: { summary: SuiteSummary
         <Badge tone={s.failed ? "rose" : "slate"}>{s.failed} failed</Badge>
         <Badge tone="slate">{s.skipped} skipped</Badge>
         {s.healed > 0 && <Badge tone="amber">{s.healed} healed at runtime</Badge>}
+        {(Object.entries(s.byCategory) as [FailureCategory, number][]).map(([c, n]) => (
+          <span key={c} data-testid="failure-category" data-category={c}>
+            <Badge tone={CATEGORY_LABEL[c].tone}>
+              {n} × {CATEGORY_LABEL[c].label}
+            </Badge>
+          </span>
+        ))}
         <span className="font-mono text-slate-400">{(s.durationMs / 1000).toFixed(1)}s</span>
         <span className="text-slate-500">· {new Date(s.startedAt).toLocaleTimeString()}</span>
       </div>
