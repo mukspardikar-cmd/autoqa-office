@@ -9,7 +9,12 @@ import type {
   RunInput,
   SequencedEvent,
   Stage,
+  ArtifactsInfo,
+  HealingProposal,
+  RegressionReport,
+  SuiteSummary,
   TestCase,
+  TestResult,
 } from "./types";
 
 type Listener = (e: SequencedEvent) => void;
@@ -38,6 +43,18 @@ export interface Run {
   frd: FrdPayload | null;
   secrets: RunSecrets;
   abort: AbortController;
+  /** Phase 3 state (null until scripts are generated). */
+  scripts: ScriptState | null;
+  proposals: HealingProposal[];
+  lastResults: { items: TestResult[]; summary: SuiteSummary } | null;
+  regression: RegressionReport | null;
+}
+
+export interface ScriptState {
+  dir: string; // absolute path of runs/<id>/generated
+  info: ArtifactsInfo;
+  /** sha256 of every generated file — the runner refuses to execute modified files. */
+  manifest: Record<string, string>;
 }
 
 const MAX_RUNS = 25;
@@ -68,12 +85,17 @@ export function createRun(input: RunInput, frd: FrdPayload, secrets: RunSecrets)
     frd,
     secrets,
     abort: new AbortController(),
+    scripts: null,
+    proposals: [],
+    lastResults: null,
+    regression: null,
   };
   runs.set(run.id, run);
   if (runs.size > MAX_RUNS) {
     const oldest = [...runs.values()].sort((a, b) => a.createdAt - b.createdAt)[0];
     if (oldest) {
       oldest.abort.abort();
+      oldest.secrets = { credentials: null, storageState: null };
       runs.delete(oldest.id);
     }
   }
@@ -103,4 +125,12 @@ export function emit(run: Run, event: PipelineEvent): void {
 export function subscribe(run: Run, listener: Listener): () => void {
   run.listeners.add(listener);
   return () => run.listeners.delete(listener);
+}
+
+const SECRET_TTL_MS = Number(process.env.AUTOQA_SECRET_TTL_MS) || 4 * 60 * 60 * 1000;
+
+/** Secrets of a run, or nothing once they expired (they are then wiped from memory). */
+export function secretsFor(run: Run): RunSecrets {
+  if (Date.now() - run.createdAt > SECRET_TTL_MS) run.secrets = { credentials: null, storageState: null };
+  return run.secrets;
 }

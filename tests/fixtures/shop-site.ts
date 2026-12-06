@@ -4,6 +4,12 @@
  * Features: login form + session cookie, SPA-style anchors without href,
  * navigation buttons, a checkout form, a logout link, an external link,
  * a CAPTCHA-protected login and a 404.
+ *
+ * `site.setRelease("v2")` simulates a new release for regression / self-healing tests:
+ *  - login button test id  login-button → submit-login     (role + name unchanged → safe fallback heal)
+ *  - first-name field       data-test firstName → first-name, "First Name" → "First name"
+ *                                                            (all stored locators break → semantic heal)
+ *  - cart "Checkout" button removed                         (genuine application change → no heal)
  */
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -32,8 +38,11 @@ function authed(req: http.IncomingMessage) {
   return /(?:^|;\s*)session=ok/.test(req.headers.cookie ?? "");
 }
 
-export async function startShopSite(): Promise<{ url: string; close: () => Promise<void>; hits: string[] }> {
+export type ShopRelease = "v1" | "v2";
+
+export async function startShopSite(): Promise<{ url: string; close: () => Promise<void>; hits: string[]; setRelease: (r: ShopRelease) => void }> {
   const hits: string[] = [];
+  let release: ShopRelease = "v1";
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     hits.push(`${req.method} ${url.pathname}`);
@@ -49,7 +58,7 @@ export async function startShopSite(): Promise<{ url: string; close: () => Promi
            <label for="user">Username</label><input id="user" name="user" data-test="username" placeholder="Username" autocomplete="username">
            <label for="pass">Password</label><input id="pass" name="pass" type="password" data-test="password" placeholder="Password">
            ${error ? `<div data-test="error" role="alert">${error}</div>` : ""}
-           <button type="submit" data-test="login-button">Login</button>
+           <button type="submit" data-test="${release === "v2" ? "submit-login" : "login-button"}">Login</button>
          </form></main>`,
       );
 
@@ -105,7 +114,7 @@ export async function startShopSite(): Promise<{ url: string; close: () => Promi
             "Shop — Your Cart",
             `${header}<main><h1>Your Cart</h1>
              <button type="button" data-test="continue-shopping" onclick="location.href='/inventory.html'">Continue Shopping</button>
-             <button type="button" data-test="checkout" onclick="location.href='/checkout-step-one.html'">Checkout</button></main>`,
+             ${release === "v2" ? "" : `<button type="button" data-test="checkout" onclick="location.href='/checkout-step-one.html'">Checkout</button>`}</main>`,
           ),
         );
       case "/checkout-step-one.html":
@@ -115,7 +124,7 @@ export async function startShopSite(): Promise<{ url: string; close: () => Promi
             "Shop — Checkout: Your Information",
             `${header}<main><h1>Checkout: Your Information</h1>
              <form action="/checkout-step-two.html">
-               <input data-test="firstName" placeholder="First Name" aria-label="First Name">
+               ${release === "v2" ? `<input data-test="first-name" placeholder="First name" aria-label="First name">` : `<input data-test="firstName" placeholder="First Name" aria-label="First Name">`}
                <input data-test="lastName" placeholder="Last Name" aria-label="Last Name">
                <input data-test="postalCode" placeholder="Zip/Postal Code" aria-label="Zip/Postal Code">
                <button type="button" data-test="cancel" onclick="location.href='/cart.html'">Cancel</button>
@@ -136,6 +145,9 @@ export async function startShopSite(): Promise<{ url: string; close: () => Promi
   return {
     url: `http://127.0.0.1:${port}`,
     hits,
+    setRelease: (r) => {
+      release = r;
+    },
     close: () => new Promise<void>((r) => server.close(() => r())),
   };
 }

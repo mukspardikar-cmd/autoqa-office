@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
@@ -55,7 +55,9 @@ test("no API key: labelled fallback end-to-end, real stage order, secrets never 
   expect(receivedCreds).toEqual({ username: "standard_user", password: PASSWORD });
   const wire = JSON.stringify(run.events);
   expect(wire).not.toContain(PASSWORD);
-  expect(run.secrets.credentials).toBeNull(); // dropped after exploration
+  // Phase 3: kept in server memory only (to run the generated suite), never streamed or persisted.
+  expect(run.secrets.credentials).toEqual({ username: "standard_user", password: PASSWORD });
+  expect(JSON.stringify(readdirSync(path.join(process.env.AUTOQA_RUNS_DIR!, run.id), { recursive: true }).map((f) => { const p = path.join(process.env.AUTOQA_RUNS_DIR!, run.id, String(f)); try { return readFileSync(p, "utf8"); } catch { return ""; } }))).not.toContain(PASSWORD);
 });
 
 test("AI path: requirements, mapping and cases are labelled ai; the key never appears in events", async () => {

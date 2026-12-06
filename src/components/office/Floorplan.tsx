@@ -100,6 +100,7 @@ export function Floorplan({ activeStation, host }: { activeStation: StationId | 
               stroke={s.accent}
               strokeWidth={active ? 3 : 1.2}
               strokeDasharray={active ? undefined : "6 6"}
+              initial={{ strokeOpacity: 0.35 }}
               animate={{ strokeOpacity: active ? [0.95, 0.35, 0.95] : 0.35 }}
               transition={active ? { duration: 1.6, repeat: Infinity } : { duration: 0.4 }}
             />
@@ -143,7 +144,7 @@ export function Floorplan({ activeStation, host }: { activeStation: StationId | 
           <rect x={x} y={72} width={28} height={78} rx={3} fill="#1e293b" stroke="#334155" />
           {[82, 94, 106, 118, 130].map((y, i) => (
             <motion.circle key={y} cx={x + 7} cy={y} r={2} fill={i % 2 ? "#22c55e" : "#38bdf8"}
-              animate={{ opacity: [1, 0.2, 1] }} transition={{ duration: 0.8 + i * 0.3, repeat: Infinity }} />
+              initial={{ opacity: 1 }} animate={{ opacity: [1, 0.2, 1] }} transition={{ duration: 0.8 + i * 0.3, repeat: Infinity }} />
           ))}
         </g>
       ))}

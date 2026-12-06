@@ -14,8 +14,8 @@ export type TabId = "setup" | "testcases" | "code" | "regression";
 const TABS: { id: TabId; label: string; short: string }[] = [
   { id: "setup", label: "1. Setup", short: "FRD + URL" },
   { id: "testcases", label: "2. Test Cases", short: "Review & Export" },
-  { id: "code", label: "3. Generated Code", short: "Phase 3 preview" },
-  { id: "regression", label: "4. Regression", short: "Phase 3 preview" },
+  { id: "code", label: "3. Generated Code", short: "POM · Run Suite" },
+  { id: "regression", label: "4. Regression", short: "Diff · Healing" },
 ];
 
 const BUSY_STAGES = new Set(["intake", "analyzing", "exploring", "generating", "scripting", "executing", "regression", "healing"]);
@@ -23,8 +23,9 @@ const BUSY_STAGES = new Set(["intake", "analyzing", "exploring", "generating", "
 /** Which tab the pipeline wants to show the user right now. */
 function autoTab(api: PipelineApi): { key: string; tab: TabId } | null {
   const { state } = api;
-  if (state.healing.length) return { key: `heal-${state.healing.length}`, tab: "regression" };
-  if (state.files.length) return { key: `files-${state.files.length}`, tab: "code" };
+  if (state.regression) return { key: `reg-${state.regression.scannedAt}`, tab: "regression" };
+  if (state.summary?.kind === "suite") return { key: `suite-${state.summary.startedAt}`, tab: "code" };
+  if (state.artifacts) return { key: `files-${state.artifacts.generatedAt}`, tab: "code" };
   if (state.awaitingApproval) return { key: "review", tab: "testcases" };
   return null;
 }
@@ -57,8 +58,8 @@ export function WorkspacePanel({ api, onUrlChange, targetUrl }: { api: PipelineA
   const busy = BUSY_STAGES.has(state.stage);
   const counts: Partial<Record<TabId, number>> = {
     testcases: state.testCases.length,
-    code: state.files.length,
-    regression: state.healing.length,
+    code: state.artifacts?.files.length ?? 0,
+    regression: state.healing.filter((p) => p.status === "pending").length,
   };
 
   function onKey(e: KeyboardEvent<HTMLDivElement>) {
@@ -145,15 +146,29 @@ export function WorkspacePanel({ api, onUrlChange, targetUrl }: { api: PipelineA
           />
         </div>
         {tab === "code" && (
-          <CodeTab files={state.files} results={state.results} busy={busy} running={state.stage === "executing"} onRunSuite={api.runSuite} />
+          <CodeTab
+            runId={state.runId}
+            artifacts={state.artifacts}
+            results={state.results}
+            summary={state.summary?.kind === "suite" ? state.summary : null}
+            execution={state.execution?.kind === "suite" ? state.execution : null}
+            busy={busy}
+            running={state.stage === "executing"}
+            onRunSuite={api.runSuite}
+          />
         )}
         {tab === "regression" && (
           <RegressionTab
-            canRun={state.files.length > 0}
+            canRun={Boolean(state.artifacts)}
             busy={busy}
             running={state.stage === "regression" || state.stage === "healing"}
-            diffs={state.healing}
+            report={state.regression}
+            proposals={state.healing}
+            results={state.summary?.kind === "regression" || state.execution?.kind === "regression" ? state.results : []}
+            summary={state.summary?.kind === "regression" ? state.summary : null}
+            execution={state.execution?.kind === "regression" ? state.execution : null}
             onRun={api.runRegression}
+            onDecide={api.decideProposal}
           />
         )}
       </div>

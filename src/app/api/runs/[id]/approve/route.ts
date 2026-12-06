@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { runScripting } from "@/lib/pipeline/mock-pipeline";
+import { runScripting } from "@/lib/pipeline/phase3";
 import { saveRunArtifact } from "@/lib/pipeline/persistence";
 import { getRun } from "@/lib/pipeline/run-store";
 import { parseTestCases } from "@/lib/pipeline/testcase-validation";
@@ -7,11 +7,16 @@ import { parseTestCases } from "@/lib/pipeline/testcase-validation";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** POST /api/runs/:id/approve  { testCases: TestCase[] } — the reviewed, selected cases. */
+/**
+ * POST /api/runs/:id/approve  { testCases: TestCase[] } — HUMAN APPROVAL GATE.
+ * Scripts are generated only here, only for the reviewed cases sent by the explicit
+ * "Approve & Generate Scripts" action, and only while the run is in the review stage.
+ */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const run = getRun(id);
   if (!run) return NextResponse.json({ error: "Run not found." }, { status: 404 });
+  if (run.busy) return NextResponse.json({ error: "The office is busy — wait for the current step to finish." }, { status: 409 });
   if (run.stage !== "review") {
     return NextResponse.json({ error: `Run is not awaiting review (stage: ${run.stage}).` }, { status: 409 });
   }

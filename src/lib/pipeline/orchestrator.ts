@@ -151,7 +151,8 @@ export async function runDiscovery(run: Run, deps: OrchestratorDeps = {}): Promi
         log("explorer", "info", message);
       },
     });
-    run.secrets = { credentials: null, storageState: null }; // no longer needed
+    // Secrets stay in server memory only (never persisted, emitted or logged) so the generated
+    // suite can log in at run time; they expire with the run (see secretsFor()).
     run.exploration = exploration;
     for (const w of exploration.warnings) log("explorer", "warn", w);
     log("explorer", "success", `Observed ${exploration.pages.length} page(s), ${exploration.elements.length} elements, ${exploration.forms.length} form(s) in ${(exploration.durationMs / 1000).toFixed(1)}s.`);

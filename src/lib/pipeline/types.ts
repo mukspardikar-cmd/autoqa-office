@@ -1,3 +1,4 @@
+import type { LocatorSpec } from "@/lib/healing/scoring";
 /**
  * Shared contract between the pipeline backend (SSE producer) and the
  * dashboard (SSE consumer). Phase 2 drives intake → review with real agents;
@@ -172,30 +173,116 @@ export interface AiStatus {
   viaFallbackModel?: boolean;
 }
 
-// ---------------------------------------------------------------- Phase 3 preview types
+// ---------------------------------------------------------------- Phase 3: scripts, execution, healing
 
 export interface GeneratedFile {
   path: string; // pages/login.page.ts
-  language: "typescript" | "json";
+  language: "typescript" | "json" | "markdown";
   content: string;
 }
 
-export interface TestResult {
+/** Requirement → test case → spec traceability (also written to traceability.json). */
+export interface TraceEntry {
   testCaseId: string;
+  reqId: string;
   title: string;
-  status: "passed" | "failed" | "healed";
-  durationMs: number;
+  specFile: string;
+  automated: boolean;
+  /** Why the case is test.fixme (or which plan steps were ignored). */
+  reason: string;
+  /** Registry keys the test uses (regression impact analysis). */
+  locatorKeys: string[];
+  pages: string[];
 }
 
-export interface HealingDiff {
-  id: string;
+export interface ArtifactsInfo {
+  files: GeneratedFile[];
+  trace: TraceEntry[];
+  /** Who produced the automation plans. */
+  source: ContentSource;
+  generatedBy?: string | null;
+  generatedAt: string;
+}
+
+export const FAILURE_CATEGORIES = ["broken-locator", "application-bug", "auth", "environment", "test-data", "test-script", "unknown"] as const;
+export type FailureCategory = (typeof FAILURE_CATEGORIES)[number];
+
+export type ResultStatus = "passed" | "failed" | "timedOut" | "skipped" | "interrupted";
+
+export interface TestResult {
   testCaseId: string;
-  element: string;
+  reqId: string;
+  title: string;
+  specFile: string;
+  status: ResultStatus;
+  durationMs: number;
+  /** Scrubbed, ANSI-free error text. */
+  error: string | null;
+  category: FailureCategory | null;
+  /** Locators healed at runtime ("key: old → new (93%)"). */
+  healed: string[];
+  skipReason: string | null;
+}
+
+export interface SuiteSummary {
+  kind: "suite" | "regression";
+  status: "passed" | "failed" | "timedout" | "interrupted" | "error";
+  total: number;
+  passed: number;
+  failed: number;
+  skipped: number;
+  healed: number;
+  durationMs: number;
+  startedAt: string;
+  /** Same-origin URLs of the Playwright HTML report(s). */
+  reports: { label: string; url: string }[];
+  message: string | null;
+}
+
+/** A locator change waiting for (or decided by) a human. Never applied without approval. */
+export interface HealingProposal {
+  id: string;
+  key: string; // InventoryPage.sortSelect
+  page: string;
+  testCaseIds: string[];
   oldLocator: string;
-  newLocator: string;
+  newLocator: string | null;
+  newSpec: LocatorSpec | null;
   confidence: number; // 0..1
-  verdict: "healed" | "bug";
+  margin: number;
+  /** healed = retried automatically at runtime; proposed = needs approval before use; unhealed = no safe match. */
+  decision: "healed" | "proposed" | "unhealed";
+  via: "fallback" | "semantic" | "none";
   reason: string;
+  source: "runtime" | "regression-scan";
+  status: "pending" | "approved" | "rejected" | "n/a";
+}
+
+export interface ElementChange {
+  kind: "added" | "removed" | "changed";
+  page: string;
+  key: string | null;
+  description: string;
+  before: string | null;
+  after: string | null;
+}
+
+export interface ImpactedTest {
+  testCaseId: string;
+  reqId: string;
+  title: string;
+  reasons: string[];
+}
+
+export interface RegressionReport {
+  note: string;
+  baselineAt: string;
+  scannedAt: string;
+  pagesScanned: number;
+  pageErrors: string[];
+  changes: ElementChange[];
+  impacted: ImpactedTest[];
+  brokenLocators: string[];
 }
 
 export type FrdFormat = "pdf" | "docx" | "md" | "txt" | "pasted";
@@ -221,9 +308,12 @@ export type PipelineEvent =
   | { type: "mapping"; result: MappingResult }
   | { type: "testcases"; items: TestCase[]; source: ContentSource; generatedBy?: string | null }
   | { type: "awaiting-approval" }
-  | { type: "artifacts"; files: GeneratedFile[] }
-  | { type: "results"; items: TestResult[] }
-  | { type: "healing"; items: HealingDiff[] }
+  | { type: "artifacts"; info: ArtifactsInfo }
+  | { type: "suite-start"; kind: SuiteSummary["kind"]; total: number; phase: string }
+  | { type: "test-result"; item: TestResult }
+  | { type: "results"; items: TestResult[]; summary: SuiteSummary }
+  | { type: "regression"; report: RegressionReport }
+  | { type: "healing"; items: HealingProposal[] }
   | { type: "done"; summary: string }
   | { type: "error"; message: string };
 

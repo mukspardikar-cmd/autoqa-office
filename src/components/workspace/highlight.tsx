@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 /**
  * Tiny dependency-free syntax highlighter for TypeScript and JSON.
- * Good enough for previews; Phase 3 can swap in Shiki without changing callers.
+ * Markdown is shown as plain text.
  */
 const TS_RULES: [RegExp, string][] = [
   [/^\/\/.*/, "text-slate-500 italic"],
@@ -23,7 +23,8 @@ const JSON_RULES: [RegExp, string][] = [
   [/^-?\d+(?:\.\d+)?/, "text-orange-300"],
 ];
 
-export function highlight(code: string, language: "typescript" | "json"): ReactNode[] {
+export function highlight(code: string, language: "typescript" | "json" | "markdown"): ReactNode[] {
+  if (language === "markdown") return [code];
   const rules = language === "json" ? JSON_RULES : TS_RULES;
   const out: ReactNode[] = [];
   let plain = "";

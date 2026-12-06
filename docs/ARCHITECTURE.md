@@ -33,7 +33,7 @@ autoqa-office/
 │     ├─ agents/ analyst · mapper · qa-lead    [P2] AI + labelled fallbacks
 │     ├─ export/ columns · csv · xlsx          [P2]
 │     ├─ pipeline/ orchestrator · run-store · persistence · testcase-validation · types · agents (choreography)
-│     │           mock-pipeline.ts             Phase 3 preview only (scripts / run / regression)
+│     │           phase3.ts                    scripts → run suite → regression → patch approval
 │     ├─ codegen/ · healing/                   [P3]
 │     └─ validation.ts
 └─ runs/<runId>/                               [P2] requirements.json · exploration.json · snapshots/baseline.json · testcases.*.json
@@ -41,7 +41,7 @@ autoqa-office/
 
 ## Event contract (stable across phases)
 
-`src/lib/pipeline/types.ts` defines `PipelineEvent`, streamed as SSE `event: pipeline` with monotonically increasing `id`. The browser reconnects with `Last-Event-ID` and the server replays only missed events. Phase 1 drives the contract from `mock-pipeline.ts`; Phases 2–3 replace the producer only, so the office animation and tabs don't change.
+`src/lib/pipeline/types.ts` defines `PipelineEvent`, streamed as SSE `event: pipeline` with monotonically increasing `id`. The browser reconnects with `Last-Event-ID` and the server replays only missed events. Phase 2 (`orchestrator.ts`) and Phase 3 (`phase3.ts`, with `src/lib/codegen`, `runner`, `regression`, `healing`) produce the events.
 
 Stages: `idle → intake → analyzing → exploring → generating → review (human gate) → scripting → ready → executing → complete`, plus `regression → healing → complete`, and `error`.
 

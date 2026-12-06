@@ -41,7 +41,7 @@ export function Dashboard() {
             </div>
           </div>
           <div className="order-3 w-full lg:order-none lg:w-auto lg:flex-1">
-            <StageStepper stage={state.stage} hasScripts={state.files.length > 0} hasHealing={state.healing.length > 0} />
+            <StageStepper stage={state.stage} hasScripts={Boolean(state.artifacts)} hasHealing={Boolean(state.regression)} />
           </div>
           <div className="ml-auto flex items-center gap-2">
             {state.aiStatus ? (

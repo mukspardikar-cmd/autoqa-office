@@ -100,7 +100,7 @@ export function RobotSprite({ color, visor, pose, walking, prop }: Props) {
         <rect x={28} y={60} width={44} height={36} rx={12} fill={color} stroke="#0f172a" strokeOpacity={0.25} />
         <rect x={36} y={68} width={28} height={17} rx={5} fill="#0f172a" opacity={0.85} />
         <motion.circle cx={43} cy={76.5} r={2.6} fill={visor}
-          animate={{ opacity: busy || fixing ? [1, 0.2, 1] : [0.9, 0.5, 0.9] }} transition={loop(busy || fixing ? 0.4 : 1.8)} />
+          initial={{ opacity: 0.9 }} animate={{ opacity: busy || fixing ? [1, 0.2, 1] : [0.9, 0.5, 0.9] }} transition={loop(busy || fixing ? 0.4 : 1.8)} />
         <rect x={49} y={74} width={10} height={2} rx={1} fill="#64748b" />
         <rect x={49} y={78} width={7} height={2} rx={1} fill="#64748b" />
 
@@ -113,7 +113,7 @@ export function RobotSprite({ color, visor, pose, walking, prop }: Props) {
           {/* antenna */}
           <line x1={50} y1={14} x2={50} y2={5} stroke="#475569" strokeWidth={2.5} strokeLinecap="round" />
           <motion.circle cx={50} cy={5} r={4} fill={fixing ? "#ef4444" : visor}
-            animate={{ scale: [1, 1.35, 1], opacity: [1, 0.6, 1] }} transition={loop(fixing ? 0.35 : busy ? 0.6 : 1.6)} />
+            initial={{ scale: 1, opacity: 1 }} animate={{ scale: [1, 1.35, 1], opacity: [1, 0.6, 1] }} transition={loop(fixing ? 0.35 : busy ? 0.6 : 1.6)} />
           <rect x={20} y={13} width={60} height={46} rx={18} fill={color} stroke="#0f172a" strokeOpacity={0.25} />
           {/* ear bolts */}
           <rect x={15} y={30} width={6} height={12} rx={3} fill="#94a3b8" />

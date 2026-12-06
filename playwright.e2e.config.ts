@@ -10,7 +10,7 @@ const PORT = Number(process.env.PORT ?? 3100);
 
 export default defineConfig({
   testDir: "./e2e",
-  timeout: 180_000,
+  timeout: 600_000,
   fullyParallel: false,
   workers: 1,
   reporter: [["list"], ["html", { open: "never" }]],
@@ -28,6 +28,6 @@ export default defineConfig({
         reuseExistingServer: true,
         timeout: 180_000,
         // Force the labelled fallback so the test never calls a paid API.
-        env: { AUTOQA_MOCK_SPEED: "8", LLM_PROVIDER: "", GEMINI_API_KEY: "" },
+        env: { LLM_PROVIDER: "", GEMINI_API_KEY: "" },
       },
 });

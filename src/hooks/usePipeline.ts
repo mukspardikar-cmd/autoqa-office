@@ -6,13 +6,15 @@ import type {
   AiStatus,
   ContentSource,
   ExplorationSummary,
-  GeneratedFile,
-  HealingDiff,
+  ArtifactsInfo,
+  HealingProposal,
   LogLevel,
+  RegressionReport,
   Requirement,
   RequirementMapping,
   SequencedEvent,
   Stage,
+  SuiteSummary,
   TestCase,
   TestResult,
 } from "@/lib/pipeline/types";
@@ -48,9 +50,14 @@ export interface PipelineState {
   /** Page the Explorer's browser is on right now. */
   browser: { url: string; title: string } | null;
   awaitingApproval: boolean;
-  files: GeneratedFile[];
+  artifacts: ArtifactsInfo | null;
+  /** Results of the latest execution (streamed live, replaced by the final list). */
   results: TestResult[];
-  healing: HealingDiff[];
+  summary: SuiteSummary | null;
+  /** Execution in progress: which kind and phase. */
+  execution: { kind: SuiteSummary["kind"]; total: number; phase: string } | null;
+  regression: RegressionReport | null;
+  healing: HealingProposal[];
   error: string | null;
   /** last stage-level event – used for celebration timing */
   lastSummary: string | null;
@@ -81,8 +88,11 @@ export const initialPipelineState: PipelineState = {
   aiStatus: null,
   browser: null,
   awaitingApproval: false,
-  files: [],
+  artifacts: null,
   results: [],
+  summary: null,
+  execution: null,
+  regression: null,
   healing: [],
   error: null,
   lastSummary: null,
@@ -122,19 +132,15 @@ export function pipelineReducer(state: PipelineState, action: Action): PipelineS
             bubble: ev.message,
             progress: 0,
             awaitingApproval: ev.stage === "review" ? state.awaitingApproval : false,
-            runCounts: ev.stage === "executing" ? { passed: 0, failed: 0 } : state.runCounts,
-            results: ev.stage === "executing" ? [] : state.results,
+            runCounts: ev.stage === "executing" || ev.stage === "regression" ? { passed: 0, failed: 0 } : state.runCounts,
+            results: ev.stage === "executing" || ev.stage === "regression" ? [] : state.results,
+            summary: ev.stage === "executing" || ev.stage === "regression" ? null : state.summary,
+            regression: ev.stage === "regression" ? null : state.regression,
+            execution: ev.stage === "executing" || ev.stage === "regression" || ev.stage === "healing" ? state.execution : null,
             logs: pushLog(ev.agent, ev.stage === "error" ? "error" : "info", `▶ ${ev.message}`),
           };
-        case "log": {
-          const runCounts =
-            state.stage === "executing" && ev.message.startsWith("✓")
-              ? { ...state.runCounts, passed: state.runCounts.passed + 1 }
-              : state.stage === "executing" && ev.message.startsWith("✗")
-                ? { ...state.runCounts, failed: state.runCounts.failed + 1 }
-                : state.runCounts;
-          return { ...state, activeAgent: ev.agent, bubble: ev.message, runCounts, logs: pushLog(ev.agent, ev.level, ev.message) };
-        }
+        case "log":
+          return { ...state, activeAgent: ev.agent, bubble: ev.message, logs: pushLog(ev.agent, ev.level, ev.message) };
         case "progress":
           return { ...state, progress: ev.value };
         case "requirements":
@@ -152,9 +158,22 @@ export function pipelineReducer(state: PipelineState, action: Action): PipelineS
         case "awaiting-approval":
           return { ...state, awaitingApproval: true };
         case "artifacts":
-          return { ...state, files: ev.files };
+          return { ...state, artifacts: ev.info };
+        case "suite-start":
+          return { ...state, execution: { kind: ev.kind, total: ev.total, phase: ev.phase } };
+        case "test-result": {
+          const ok = ev.item.status === "passed";
+          const bad = ev.item.category !== null;
+          return {
+            ...state,
+            results: [...state.results.filter((r) => r.testCaseId !== ev.item.testCaseId), ev.item],
+            runCounts: { passed: state.runCounts.passed + (ok ? 1 : 0), failed: state.runCounts.failed + (bad ? 1 : 0) },
+          };
+        }
         case "results":
-          return { ...state, results: ev.items };
+          return { ...state, results: ev.items, summary: ev.summary, execution: null };
+        case "regression":
+          return { ...state, regression: ev.report };
         case "healing":
           return { ...state, healing: ev.items };
         case "done":
@@ -235,6 +254,10 @@ export function usePipeline() {
     (note: string) => postJson(`/api/runs/${state.runId}/regression`, { note }),
     [state.runId],
   );
+  const decideProposal = useCallback(
+    (id: string, decision: "approve" | "reject") => postJson(`/api/runs/${state.runId}/proposals/${encodeURIComponent(id)}`, { decision }),
+    [state.runId],
+  );
   const exportCases = useCallback(
     async (format: "xlsx" | "csv", testCases: TestCase[], targetUrl?: string) => {
       const res = await fetch("/api/export", {
@@ -264,7 +287,7 @@ export function usePipeline() {
     dispatch({ type: "reset" });
   }, [close]);
 
-  return { state, start, approve, runSuite, runRegression, reset, exportCases };
+  return { state, start, approve, runSuite, runRegression, decideProposal, reset, exportCases };
 }
 
 export type PipelineApi = ReturnType<typeof usePipeline>;

@@ -542,7 +542,7 @@ function locatorFor(page: Page, el: ObservedElement) {
 
 // ------------------------------------------------------------------ login
 
-async function performLogin(
+export async function performLogin(
   page: Page,
   creds: { username: string; password: string },
   navTimeout: number,
@@ -590,7 +590,7 @@ async function performLogin(
   return { ok: false, note: alert ? `Site reported: "${alert.trim().slice(0, 160)}"` : "Still on the login form after submitting.", submitRef: null };
 }
 
-async function detectBlocker(page: Page): Promise<string | null> {
+export async function detectBlocker(page: Page): Promise<string | null> {
   const captcha = await page
     .locator('iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="challenges.cloudflare.com"], .g-recaptcha, .h-captcha, [data-sitekey]')
     .count()

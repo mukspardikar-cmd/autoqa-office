@@ -58,7 +58,7 @@ function AnalysisScan() {
       {/* typing dots */}
       {[0, 1, 2].map((i) => (
         <motion.circle key={i} cx={212 + i * 8} cy={118} r={2.5} fill="#c4b5fd"
-          animate={{ opacity: [0.2, 1, 0.2] }} transition={{ duration: 0.9, repeat: Infinity, delay: i * 0.2 }} />
+          initial={{ opacity: 0.2 }} animate={{ opacity: [0.2, 1, 0.2] }} transition={{ duration: 0.9, repeat: Infinity, delay: i * 0.2 }} />
       ))}
     </motion.g>
   );
@@ -70,7 +70,7 @@ function BrowserCrawl({ progress }: { progress: number }) {
   return (
     <motion.g {...fade}>
       <motion.rect x={455} y={59} width={90} height={62} rx={6} fill="none" stroke="#38bdf8" strokeWidth={3}
-        animate={{ opacity: [1, 0.25, 1] }} transition={{ duration: 1, repeat: Infinity }} />
+        initial={{ opacity: 1 }} animate={{ opacity: [1, 0.25, 1] }} transition={{ duration: 1, repeat: Infinity }} />
       {Array.from({ length: blocks }).map((_, i) => (
         <motion.rect key={i} x={463 + (i % 2) * 37} y={78 + Math.floor(i / 2) * 12} width={33} height={9} rx={2}
           fill={i % 3 === 0 ? "#38bdf8" : "#334155"} initial={{ opacity: 0, scaleX: 0 }} animate={{ opacity: 1, scaleX: 1 }} />
@@ -80,7 +80,7 @@ function BrowserCrawl({ progress }: { progress: number }) {
       {/* crawl beams to the side monitors */}
       {[436, 564].map((x, i) => (
         <motion.circle key={x} cx={x} cy={103} r={4} fill="#38bdf8"
-          animate={{ scale: [1, 2.2, 1], opacity: [0.9, 0, 0.9] }} transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.6 }} />
+          initial={{ scale: 1, opacity: 0.9 }} animate={{ scale: [1, 2.2, 1], opacity: [0.9, 0, 0.9] }} transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.6 }} />
       ))}
     </motion.g>
   );
@@ -122,7 +122,7 @@ function SheetSlide({ count }: { count: number }) {
         </text>
       </motion.g>
       <motion.text x={598} y={600} textAnchor="end" fontSize={11} fontWeight={700} fill="#fbbf24"
-        animate={{ opacity: [1, 0.35, 1] }} transition={{ duration: 1.4, repeat: Infinity }}
+        initial={{ opacity: 1 }} animate={{ opacity: [1, 0.35, 1] }} transition={{ duration: 1.4, repeat: Infinity }}
         style={{ paintOrder: "stroke", stroke: "#0b1220", strokeWidth: 3 }}>
         Awaiting your approval
       </motion.text>
@@ -208,7 +208,7 @@ function Siren({ on }: { on: boolean }) {
       <motion.path d="M-8 6 a8 9 0 0 1 16 0z" fill={on ? "#ef4444" : "#7f1d1d"}
         animate={on ? { opacity: [1, 0.3, 1] } : { opacity: 1 }} transition={on ? { duration: 0.4, repeat: Infinity } : undefined} />
       {on && (
-        <motion.circle r={22} fill="#ef4444" cy={0} animate={{ opacity: [0.35, 0, 0.35], scale: [0.6, 1.4, 0.6] }}
+        <motion.circle r={22} fill="#ef4444" cy={0} initial={{ opacity: 0.35, scale: 0.6 }} animate={{ opacity: [0.35, 0, 0.35], scale: [0.6, 1.4, 0.6] }}
           transition={{ duration: 0.8, repeat: Infinity }} />
       )}
     </g>

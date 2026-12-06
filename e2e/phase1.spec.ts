@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { SHOP_FRD, SHOP_PASSWORD, SHOP_USER, startShopSite } from "../tests/fixtures/shop-site";
 
 /**
- * Dashboard E2E (Phase 1 office + Phase 2 real pipeline).
+ * Dashboard E2E (Phase 1 office + Phase 2 real pipeline + Phase 3 scripts, execution, regression).
  * The web server runs with the LLM disabled, so output is the clearly-labelled
  * fallback; the Explorer drives a real browser against a local fixture shop.
  */
@@ -146,10 +146,54 @@ test.describe("AutoQA Office dashboard", () => {
     expect(xlsx.suggestedFilename()).toMatch(/\.xlsx$/);
     expect(readFileSync(await xlsx.path()).subarray(0, 2).toString()).toBe("PK");
 
-    // Approve → Phase 3 preview continues
+    // ---------------------------------------------------------------- Phase 3
+    // Human approval gate → scripts are generated only now, only for the selected cases.
+    // Without an LLM, generation finishes in well under a second, so the transient "scripting" stage is
+    // often batched into the same render as "ready". Wait for the end state and check the order from the log.
     await page.getByTestId("approve-generate").click();
-    await waitStage("scripting", 15_000);
-    await expect(page.getByTestId("office-svg")).toHaveAttribute("data-stage", "ready", { timeout: 30_000 });
+    await waitStage("ready", 60_000);
+    const scriptLog = await page.getByTestId("activity-log").innerText();
+    const sOrder = ["sprinting to the Playwright desk", "Human approval received", "Wrote locators/registry.json", "Generated", "Scripts are ready"].map((m) => scriptLog.indexOf(m));
+    expect(sOrder.every((i) => i >= 0), scriptLog.slice(-1500)).toBe(true);
+    expect([...sOrder].sort((a, b) => a - b)).toEqual(sOrder);
     await expect(page.getByTestId("tab-code")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByText("Plans: DEMO FALLBACK (rule-based, not AI)")).toBeVisible();
+    await expect(page.getByTestId("file-tree-item").filter({ hasText: "login.page.ts" })).toBeVisible();
+    await page.getByTestId("file-tree-item").filter({ hasText: "registry.json" }).click();
+    await expect(page.getByTestId("code-view")).toContainText('"testIdAttribute": "data-test"');
+    await expect(page.getByTestId("code-view")).not.toContainText(SHOP_PASSWORD);
+    await page.getByTestId("view-trace").click();
+    await expect(page.getByTestId("trace-table")).not.toContainText(excludedId + " ");
+    await page.getByTestId("view-code").click();
+
+    // ZIP download
+    const [zip] = await Promise.all([page.waitForEvent("download"), page.getByTestId("download-zip").click()]);
+    expect(readFileSync(await zip.path()).subarray(0, 2).toString()).toBe("PK");
+
+    // Run Suite → real Playwright child process
+    await page.getByTestId("run-suite").click();
+    await waitStage("complete", 240_000);
+    await expect(page.getByTestId("activity-log")).toContainText("Executing the generated suite");
+    await expect(page.getByTestId("suite-summary")).toContainText("passed");
+    expect(await page.getByTestId("result-row").count()).toBeGreaterThan(0);
+    const report = page.getByTestId("report-link").first();
+    const res = await page.request.get((await report.getAttribute("href"))!);
+    expect(res.status()).toBe(200);
+    expect(await res.text()).toContain("<html");
+
+    // New release of the site → regression with a change note
+    site.setRelease("v2");
+    await page.getByTestId("tab-regression").click();
+    await page.getByTestId("regression-note").fill("Checkout page redesigned");
+    await page.getByTestId("run-regression").click();
+    // The stage is already "complete" from the suite run, so wait for the regression's own summary.
+    await expect(page.getByTestId("suite-summary")).toBeVisible({ timeout: 300_000 });
+    await expect(page.getByTestId("regression-report")).toContainText("broken locator");
+    await expect(page.getByTestId("changes")).toContainText("LoginPage.loginButton");
+    const pending = page.locator('[data-testid="proposal"][data-status="pending"]');
+    await expect(pending.first()).toBeVisible();
+    await pending.first().getByTestId("approve-patch").click();
+    await expect(page.locator('[data-testid="proposal"][data-status="approved"]')).toHaveCount(1);
+    await expect(page.getByTestId("activity-log")).not.toContainText(SHOP_PASSWORD);
   });
 });
