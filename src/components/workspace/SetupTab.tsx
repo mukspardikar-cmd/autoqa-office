@@ -83,7 +83,7 @@ export function SetupTab({ disabled, hasRun, onStart, onReset, onUrlChange }: Pr
     if (errors.url) setErrors((e) => ({ ...e, url: undefined }));
   }
 
-  async function loadDemo(sample: "saucedemo" | "yatra" = "saucedemo") {
+  async function loadDemo(sample: "saucedemo" | "blazedemo" = "saucedemo") {
     setLoadingDemo(true);
     try {
       const res = await fetch(`/api/demo/frd?sample=${sample}`, { cache: "no-store" });
@@ -99,8 +99,8 @@ export function SetupTab({ disabled, hasRun, onStart, onReset, onUrlChange }: Pr
         setPassword("secret_sauce");
         setAuthOpen(true);
       } else {
-        changeUrl(res.headers.get("X-Target-Url") ?? "https://www.yatra.com");
-        // The Yatra flight search flow needs no login; leave credentials empty.
+        changeUrl(res.headers.get("X-Target-Url") ?? "https://blazedemo.com");
+        // The BlazeDemo flight booking flow needs no login; leave credentials empty.
         setUsername("");
         setPassword("");
         setAuthOpen(false);
@@ -164,13 +164,13 @@ export function SetupTab({ disabled, hasRun, onStart, onReset, onUrlChange }: Pr
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3">
         <div className="text-sm">
-          <div className="font-semibold text-sky-200">Try a real travel site: Yatra.com</div>
+          <div className="font-semibold text-sky-200">Try a flight booking flow (like Yatra.com)</div>
           <div className="text-sky-300/80">
-            Loads <code className="text-sky-200">demo/sample_yatra_frd.md</code> (flight search) and targets yatra.com. No login needed; stops if a CAPTCHA appears.
+            Loads <code className="text-sky-200">demo/sample_blazedemo_frd.md</code> and targets blazedemo.com, a practice travel site. No login needed.
           </div>
         </div>
-        <Button variant="secondary" size="sm" onClick={() => void loadDemo("yatra")} disabled={locked || loadingDemo} data-testid="load-demo-yatra">
-          {loadingDemo ? "Loading…" : "Load Yatra sample"}
+        <Button variant="secondary" size="sm" onClick={() => void loadDemo("blazedemo")} disabled={locked || loadingDemo} data-testid="load-demo-flights">
+          {loadingDemo ? "Loading…" : "Load Flight booking sample"}
         </Button>
       </div>
 
