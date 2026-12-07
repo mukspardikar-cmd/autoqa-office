@@ -7,6 +7,8 @@ export const dynamic = "force-dynamic";
 /** Built-in sample FRDs that the Setup tab can load with one click. */
 const SAMPLES = {
   saucedemo: { file: "sample_saucedemo_frd.md", targetUrl: "https://www.saucedemo.com" },
+  blazedemo: { file: "sample_blazedemo_frd.md", targetUrl: "https://blazedemo.com" },
+  // Yatra.com blocks headless browsers, so this sample is kept for its FRD only.
   yatra: { file: "sample_yatra_frd.md", targetUrl: "https://www.yatra.com" },
 } as const;
 
@@ -17,7 +19,7 @@ function isSampleId(v: string): v is SampleId {
 }
 
 /**
- * GET /api/demo/frd?sample=saucedemo|yatra — serves a sample FRD from demo/.
+ * GET /api/demo/frd?sample=saucedemo|blazedemo|yatra — serves a sample FRD from demo/.
  * Defaults to SauceDemo when no sample is given. Only the fixed files above can be served.
  */
 export async function GET(req: Request) {
