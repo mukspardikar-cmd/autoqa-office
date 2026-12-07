@@ -107,15 +107,16 @@ Open http://localhost:3000.
 2. Enter the login credentials SauceDemo shows on its own login page.
 3. Click **Start AutoQA Pipeline**.
 
-### Try it on a real website: Yatra.com
+### Try a flight booking flow (like Yatra.com)
 
-AutoQA Office is website-agnostic, so you can point it at any site with an FRD and a URL. A ready-made FRD for the Yatra.com flight search flow is included in [`demo/sample_yatra_frd.md`](demo/sample_yatra_frd.md).
+AutoQA Office is website-agnostic, so you can point it at any site with an FRD and a URL. For a travel-booking demo, use **BlazeDemo**, a public practice site with a flight search flow.
 
-1. Click **Load Yatra sample**. It loads `demo/sample_yatra_frd.md` and sets the target URL to `https://www.yatra.com`, with no credentials.
-   (You can also upload the file yourself and type the URL.)
-2. Click **Start AutoQA Pipeline**.
+1. Click **Load Flight booking sample**. It loads [`demo/sample_blazedemo_frd.md`](demo/sample_blazedemo_frd.md) and sets the target URL to `https://blazedemo.com`, with no credentials.
+2. Click **Start AutoQA Pipeline**, review the test cases, approve them and click **Run Suite**.
 
-The FRD covers the home page, the One Way and Round Trip search form, field validations, and sorting and filtering on the results page. Login, booking and payment are out of scope, and the Explorer never submits forms or clicks pay. Live travel sites often use bot protection: if a CAPTCHA appears, AutoQA Office stops and reports it rather than bypassing it.
+A sample run extracted 8 requirements, explored 6 pages, generated 6 test cases and passed 5 of 6. The Explorer never submits forms, so the flight results and purchase pages show up as coverage gaps in the mapping.
+
+**Why not Yatra.com directly?** An FRD for the Yatra.com flight search is included in [`demo/sample_yatra_frd.md`](demo/sample_yatra_frd.md), and requirement extraction works on it. But Yatra.com blocks automated (headless) browsers, so exploration stops with `net::ERR_HTTP`. AutoQA Office does not bypass bot protection, so live travel sites like this cannot be explored.
 
 ## Tests
 
