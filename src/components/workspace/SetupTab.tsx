@@ -83,19 +83,28 @@ export function SetupTab({ disabled, hasRun, onStart, onReset, onUrlChange }: Pr
     if (errors.url) setErrors((e) => ({ ...e, url: undefined }));
   }
 
-  async function loadDemo() {
+  async function loadDemo(sample: "saucedemo" | "yatra" = "saucedemo") {
     setLoadingDemo(true);
     try {
-      const res = await fetch("/api/demo/frd", { cache: "no-store" });
+      const res = await fetch(`/api/demo/frd?sample=${sample}`, { cache: "no-store" });
       if (!res.ok) throw new Error(await res.text());
       const text = await res.text();
       setMode("upload");
-      await acceptFile(new File([text], "sample_saucedemo_frd.md", { type: "text/markdown" }));
-      changeUrl(res.headers.get("X-Target-Url") ?? "https://www.saucedemo.com");
-      // SauceDemo publishes these demo credentials on its own login page.
-      setUsername("standard_user");
-      setPassword("secret_sauce");
-      setAuthOpen(true);
+      const fileName = res.headers.get("X-Sample-File") ?? `sample_${sample}_frd.md`;
+      await acceptFile(new File([text], fileName, { type: "text/markdown" }));
+      if (sample === "saucedemo") {
+        changeUrl(res.headers.get("X-Target-Url") ?? "https://www.saucedemo.com");
+        // SauceDemo publishes these demo credentials on its own login page.
+        setUsername("standard_user");
+        setPassword("secret_sauce");
+        setAuthOpen(true);
+      } else {
+        changeUrl(res.headers.get("X-Target-Url") ?? "https://www.yatra.com");
+        // The Yatra flight search flow needs no login; leave credentials empty.
+        setUsername("");
+        setPassword("");
+        setAuthOpen(false);
+      }
     } catch (err) {
       setErrors((e) => ({ ...e, form: `Could not load the sample FRD: ${err instanceof Error ? err.message : String(err)}` }));
     } finally {
@@ -148,8 +157,20 @@ export function SetupTab({ disabled, hasRun, onStart, onReset, onUrlChange }: Pr
           <div className="font-semibold text-sky-200">Try the SauceDemo walkthrough</div>
           <div className="text-sky-300/80">Loads <code className="text-sky-200">demo/sample_saucedemo_frd.md</code> and targets saucedemo.com.</div>
         </div>
-        <Button variant="secondary" size="sm" onClick={loadDemo} disabled={locked || loadingDemo} data-testid="load-demo">
+        <Button variant="secondary" size="sm" onClick={() => void loadDemo("saucedemo")} disabled={locked || loadingDemo} data-testid="load-demo">
           {loadingDemo ? "Loading…" : "Load SauceDemo sample"}
+        </Button>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3">
+        <div className="text-sm">
+          <div className="font-semibold text-sky-200">Try a real travel site: Yatra.com</div>
+          <div className="text-sky-300/80">
+            Loads <code className="text-sky-200">demo/sample_yatra_frd.md</code> (flight search) and targets yatra.com. No login needed; stops if a CAPTCHA appears.
+          </div>
+        </div>
+        <Button variant="secondary" size="sm" onClick={() => void loadDemo("yatra")} disabled={locked || loadingDemo} data-testid="load-demo-yatra">
+          {loadingDemo ? "Loading…" : "Load Yatra sample"}
         </Button>
       </div>
 
