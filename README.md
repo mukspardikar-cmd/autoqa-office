@@ -107,6 +107,16 @@ Open http://localhost:3000.
 2. Enter the login credentials SauceDemo shows on its own login page.
 3. Click **Start AutoQA Pipeline**.
 
+### Try it on a real website: Yatra.com
+
+AutoQA Office is website-agnostic, so you can point it at any site with an FRD and a URL. A ready-made FRD for the Yatra.com flight search flow is included in [`demo/sample_yatra_frd.md`](demo/sample_yatra_frd.md).
+
+1. Upload `demo/sample_yatra_frd.md` as the FRD (or paste its contents).
+2. Enter the target URL: `https://www.yatra.com`. Leave the credentials empty.
+3. Click **Start AutoQA Pipeline**.
+
+The FRD covers the home page, the One Way and Round Trip search form, field validations, and sorting and filtering on the results page. Login, booking and payment are out of scope, and the Explorer never submits forms or clicks pay. Live travel sites often use bot protection: if a CAPTCHA appears, AutoQA Office stops and reports it rather than bypassing it.
+
 ## Tests
 
 | Command | What it runs |
